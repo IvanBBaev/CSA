@@ -2845,3 +2845,49 @@ test("holding Enter through Pause and Home cannot activate the newly focused but
   enter("resumeBtn", false);
   assert.equal(get("screen-quiz").classList.contains("hidden"), false);
 });
+
+test("jump by quiz number across a filter without losing answers or submitting the final question", async () => {
+  const saved = { order: [12, 11], mode: "exam", flagged: [12], answers: { 12: ["A"], 11: ["B"] } };
+  const key = "csa.session";
+  const storage = new Map([[key, JSON.stringify(saved)]]);
+  const get = await boot([single, { ...single, id: 12 }], storage);
+  const focused = get.focused;
+  get("resumeBtn").click();
+  const field = get("gridNumber");
+  const submit = (value) => {
+    field.value = value;
+    let cancelled = false;
+    get("gridJump").onsubmit({ preventDefault() { cancelled = true; } });
+    assert.equal(cancelled, true);
+  };
+  get("gridToggle").click();
+  get("gridFlaggedBtn").click();
+  assert.equal(get("grid").children.length, 1);
+  assert.equal(get("gridRange").textContent, "(1–2)");
+  const original = storage.get(key);
+  for (const value of ["", "0", "3", "2.0", "1e0", "-2", "0x2"]) {
+    submit(value);
+    assert.equal(field["aria-invalid"], "true");
+    assert.match(get("gridError").textContent, /1 to 2/);
+    assert.equal(focused(), field);
+    assert.equal(storage.get(key), original);
+    field.oninput();
+    assert.equal(get("gridError").textContent, "");
+  }
+  submit(" 2 ");
+  assert.equal(get("gridPanel").classList.contains("hidden"), true);
+  assert.equal(focused(), get("qText"));
+  assert.equal(JSON.parse(storage.get(key)).idx, 1);
+  assert.deepEqual(JSON.parse(storage.get(key)).answers, saved.answers);
+  assert.deepEqual(JSON.parse(storage.get(key)).flagged, saved.flagged);
+  get("gridToggle").click();
+  assert.equal(field.value, "");
+  let prevented = 0;
+  field.onkeydown({ key: "Enter", repeat: true, preventDefault() { prevented++; } });
+  field.onkeydown({ key: "Escape", preventDefault() { prevented++; } });
+  assert.equal(prevented, 2);
+  assert.equal(focused(), get("gridToggle"));
+  submit("1");
+  assert.equal(JSON.parse(storage.get(key)).idx, 1);
+  assert.equal(storage.has("csa.stats"), false);
+});

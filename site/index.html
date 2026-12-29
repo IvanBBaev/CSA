@@ -231,6 +231,12 @@
           <button type="button" class="btn-ghost" id="gridFlaggedBtn" aria-pressed="false" aria-controls="grid">Flagged</button>
           <span id="gridMatches" role="status"></span>
         </div>
+        <form class="row-actions" id="gridJump" novalidate>
+          <label for="gridNumber">Go to question <span id="gridRange"></span></label>
+          <input id="gridNumber" type="text" inputmode="numeric" autocomplete="off" size="5" aria-describedby="gridError">
+          <button type="submit" class="btn-ghost">Go</button>
+          <span id="gridError" role="status"></span>
+        </form>
         <p id="gridHelp" class="kbd-hint">Use arrows, Home or End to move. Enter opens a question. Escape closes the overview.</p>
         <div class="grid" id="grid" role="group" aria-label="Question numbers" aria-describedby="gridHelp"></div>
         <div class="legend">

@@ -1394,7 +1394,39 @@
       renderGrid();
     };
   }
+  const numberField = $("gridNumber");
+  function resetGridError() {
+    numberField.setAttribute("aria-invalid", "false");
+    $("gridError").textContent = "";
+  }
+  numberField.oninput = resetGridError;
+  numberField.onkeydown = (event) => {
+    if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "Enter" && event.repeat) event.preventDefault();
+    if (event.key !== "Escape" || $("gridPanel").classList.contains("hidden")) return;
+    event.preventDefault();
+    closeGrid();
+    $("gridToggle").focus();
+  };
+  $("gridJump").onsubmit = (event) => {
+    event.preventDefault();
+    if (!S || S.finished || $("screen-quiz").classList.contains("hidden") ||
+        $("gridPanel").classList.contains("hidden")) return;
+    // Numbers refer to this run's order, even while a filter hides some cells.
+    const raw = numberField.value.trim();
+    const number = Number(raw);
+    if (!/^\d+$/.test(raw) || number < 1 || number > S.order.length) {
+      numberField.setAttribute("aria-invalid", "true");
+      $("gridError").textContent = "Enter a question number from 1 to " + S.order.length + ".";
+      numberField.focus();
+      return;
+    }
+    closeGrid();
+    go(number - 1 - S.idx);
+  };
   function closeGrid() {
+    numberField.value = "";
+    resetGridError();
     $("gridPanel").classList.add("hidden");
     $("gridToggle").setAttribute("aria-expanded", "false");
     gridView = "all";
@@ -1404,6 +1436,7 @@
     if (!panel.classList.contains("hidden")) return closeGrid();
     panel.classList.remove("hidden");
     $("gridToggle").setAttribute("aria-expanded", "true");
+    $("gridRange").textContent = "(1–" + S.order.length + ")";
     renderGrid();
     panel.scrollIntoView({ behavior: "smooth" });
   };

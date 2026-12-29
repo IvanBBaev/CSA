@@ -161,7 +161,7 @@ a { color: var(--blue); }
 .check-row input { width: 18px; height: 18px; accent-color: var(--accent); }
 .check-row label { font-size: 14px; }
 .shortcut-choice { flex-wrap: wrap; }
-.shortcut-choice select {
+.shortcut-choice select, #gridNumber {
   max-width: 100%; padding: 6px; border-radius: 6px;
   font: inherit; font-size: 14px; color: var(--text);
   background: var(--bg); border: 1px solid var(--border);
@@ -260,6 +260,9 @@ a { color: var(--blue); }
 
 /* ===== Question grid (jump) ===== */
 .gridpanel { margin-top: 18px; }
+#gridJump { align-items: center; }
+#gridError:not(:empty) { flex-basis: 100%; }
+#gridNumber[aria-invalid="true"] { border-color: var(--accent); }
 .grid-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .grid-filters [aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); text-decoration: underline; }
 #gridMatches { color: var(--text-dim); font-size: 13px; }

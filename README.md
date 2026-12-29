@@ -73,6 +73,11 @@ After restoring one without topic counts, finish two graded attempts to compare.
 
 ## Moving through the question overview
 
+Use **Go to question** to jump to a number in this quiz, including a
+question outside the current filter. Numbers follow the shuffled order.
+Press Enter or choose **Go** to open the question. Escape leaves your
+position and answers unchanged.
+
 Tab into the question numbers once. Use arrows to move between visible
 questions and Home or End to reach the first or last match. Press Enter to
 open a question or Escape to close the overview. Moving focus leaves the
