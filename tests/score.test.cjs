@@ -768,6 +768,8 @@ test("an invalid answer or missing illustration description does not displace a 
     [{ ...single, correct: ["K"] }], [{ ...single, options: [options[0], options[0]] }],
     [{ ...single, image: "images/item.png" }],
     [{ ...single, image: "images/item.png", imageAlt: "item.png" }],
+    [{ ...single, image: "images/item.png", imageAlt: " Images/ITEM.png " }],
+    [{ ...single, image: "images/item.png ", imageAlt: "A circle" }],
     [{ ...single, image: "images/../item.png", imageAlt: "A circle" }],
     [{ ...single, image: "images/..", imageAlt: "A circle" }],
     [{ ...single, image: "images/item.png", imageAlt: "  " }],

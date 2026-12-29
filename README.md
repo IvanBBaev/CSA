@@ -193,6 +193,10 @@ python3 build-questions.py      # -> site/questions.json
 
 The builder adds the illustrations and their alternative text after parsing the PDF.
 It checks each mapped question, image file and description before writing the bank.
+Run `python3 question_images.py` to check the saved bank without Poppler or the
+PDF. It compares all image paths and descriptions with the catalog, checks the
+spelling and case of each nonempty file, and reports missing or unexpected
+illustrations without rewriting any files.
 Run `python3 -m unittest discover -s tests` for the synthetic illustration and key tests.
 
 Page-number entries in the contents are ignored. Repeated questions must

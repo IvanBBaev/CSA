@@ -1,4 +1,5 @@
 """Question illustrations maintained separately from the extracted PDF text."""
+import json
 from pathlib import Path
 
 
@@ -30,25 +31,60 @@ ILLUSTRATIONS = {
 }
 
 
-def attach_illustrations(questions, folder=Path("site/images"), catalog=ILLUSTRATIONS):
-    """Check all mappings before the builder replaces the existing bank."""
-    seen = set()
+def _expected(questions, folder, catalog):
+    """Match the exact filenames served on Pages, even on a case-insensitive disk."""
+    if not isinstance(questions, list) or not questions:
+        raise ValueError("Expected a nonempty question bank")
+    files = {path.name for path in Path(folder).glob("*") if path.is_file() and path.stat().st_size}
+    mapped = {}
     for question in questions:
+        if not isinstance(question, dict) or type(question.get("id")) is not int:
+            raise ValueError("Expected a question number")
         number = question["id"]
         if number not in catalog:
             continue
-        if number in seen:
+        if number in mapped:
             raise ValueError(f"Duplicate illustrated question #{number}")
         filename, description = catalog[number]
-        path = folder / filename
-        if path.name != filename or not path.is_file() or not path.stat().st_size:
-            raise ValueError(f"Question #{number} needs a readable image file")
-        if not description.strip() or description.strip() == filename:
+        if (not isinstance(filename, str) or filename != filename.strip()
+                or "\\" in filename or filename not in files):
+            raise ValueError(f"Question #{number} needs a nonempty image with the exact filename")
+        image = f"images/{filename}"
+        alt = description.strip() if isinstance(description, str) else ""
+        if not alt or alt.casefold() in (filename.casefold(), image.casefold()):
             raise ValueError(f"Question #{number} needs alternative text")
-        question["image"] = f"images/{filename}"
-        question["imageAlt"] = description.strip()
-        seen.add(number)
+        mapped[number] = {"image": image, "imageAlt": alt}
 
-    missing = sorted(set(catalog) - seen)
+    missing = sorted(set(catalog) - mapped.keys())
     if missing:
         raise ValueError(f"Missing illustrated questions {missing}")
+    return mapped
+
+
+def attach_illustrations(questions, folder=Path("site/images"), catalog=ILLUSTRATIONS):
+    """Validate all mappings before changing the first question."""
+    mapped = _expected(questions, folder, catalog)
+    for question in questions:
+        if question["id"] in mapped:
+            question.update(mapped[question["id"]])
+
+
+def check_site(site, catalog=ILLUSTRATIONS):
+    """Verify the saved bank without regenerating it or requiring the source PDF."""
+    site = Path(site)
+    questions = json.loads((site / "questions.json").read_text(encoding="utf-8"))
+    mapped = _expected(questions, site / "images", catalog)
+    for question in questions:
+        number = question["id"]
+        saved = {key: question[key] for key in ("image", "imageAlt") if key in question}
+        if saved != mapped.get(number, {}):
+            raise ValueError(f"Question #{number} has missing, unexpected or outdated illustration data")
+    return len(mapped)
+
+
+if __name__ == "__main__":
+    try:
+        count = check_site(Path(__file__).resolve().parent / "site")
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"Illustration check failed: {error}") from None
+    print(f"Checked {count} question illustrations.")

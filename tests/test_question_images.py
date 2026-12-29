@@ -1,8 +1,9 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from question_images import attach_illustrations
+from question_images import attach_illustrations, check_site
 
 
 class IllustrationTest(unittest.TestCase):
@@ -31,6 +32,9 @@ class IllustrationTest(unittest.TestCase):
             ("../shape.svg", "Outline"),
             ("shape.svg", "  "),
             ("shape.svg", "shape.svg"),
+            ("SHAPE.svg", "A circle."),
+            ("shape.svg", " Images/SHAPE.svg "),
+            ("shape.svg", None),
         ]:
             with self.subTest(file=file, alt=alt), self.assertRaises(ValueError):
                 attach_illustrations([{"id": 5}], self.folder, {5: (file, alt)})
@@ -42,3 +46,47 @@ class IllustrationTest(unittest.TestCase):
         for questions in [[], [{"id": 5}, {"id": 5}]]:
             with self.subTest(questions=questions), self.assertRaises(ValueError):
                 attach_illustrations(questions, self.folder, self.catalog)
+
+    def test_bad_mapping_leaves_earlier_questions_untouched(self):
+        questions = [{"id": 5}, {"id": 6}]
+        catalog = {**self.catalog, 6: ("absent.svg", "A square.")}
+        with self.assertRaisesRegex(ValueError, "Question #6"):
+            attach_illustrations(questions, self.folder, catalog)
+        self.assertEqual(questions, [{"id": 5}, {"id": 6}])
+
+    def test_audit_checks_the_saved_bank_and_leaves_every_byte_unchanged(self):
+        site = self.folder / "site"
+        images = site / "images"
+        images.mkdir(parents=True)
+        asset = images / self.image.name
+        asset.write_bytes(self.image.read_bytes())
+        bank = site / "questions.json"
+        plain = {"id": 3}
+        question = {"id": 5}
+        attach_illustrations([question], images, self.catalog)
+
+        def write(rows):
+            text = json.dumps(rows, indent=2)
+            bank.write_text(text, encoding="utf-8")
+            return text
+
+        valid = write([plain, question])
+        self.assertEqual(check_site(site, self.catalog), 1)
+        self.assertEqual(bank.read_text(encoding="utf-8"), valid)
+        for rows in [
+            [plain, {"id": 5}],
+            [plain, {**question, "image": "images/SHAPE.svg"}],
+            [plain, {**question, "imageAlt": "Previous description."}],
+            [{**plain, "image": "images/shape.svg"}, question],
+            [{**plain, "imageAlt": "Orphan caption."}, question],
+            [plain], [question, question], [], [None],
+        ]:
+            with self.subTest(rows=rows):
+                before = write(rows)
+                with self.assertRaises(ValueError):
+                    check_site(site, self.catalog)
+                self.assertEqual(bank.read_text(encoding="utf-8"), before)
+        write([plain, question])
+        asset.unlink()
+        with self.assertRaisesRegex(ValueError, "Question #5"):
+            check_site(site, self.catalog)

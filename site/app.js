@@ -1749,7 +1749,8 @@
       if (q.image !== undefined || q.imageAlt !== undefined) {
         const path = text(q.image) ? q.image.split("/") : [];
         if (path.length !== 2 || path[0] !== "images" || !text(path[1]) || path[1].includes("\\") ||
-            path[1] === "." || path[1] === ".." || !text(q.imageAlt) || q.imageAlt.trim() === path[1]) {
+            path[1] !== path[1].trim() || path[1] === "." || path[1] === ".." || !text(q.imageAlt) ||
+            [path[1].toLowerCase(), q.image.toLowerCase()].includes(q.imageAlt.trim().toLowerCase())) {
           throw new Error(`Question #${q.id} needs a local image and alternative text.`);
         }
       }
