@@ -3,6 +3,7 @@ const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
+let attemptSequence = 0;
 
 const app = new vm.Script(readFileSync(path.join(__dirname, "../site/app.js"), "utf8"), {
   filename: "site/app.js",
@@ -74,6 +75,7 @@ async function boot(bank, storage) {
     removeItem: (key) => storage.delete(key),
   };
   app.runInNewContext({
+    crypto: { getRandomValues(pair) { pair[0] = ++attemptSequence; return pair; } },
     document, localStorage, window: { addEventListener(type, fn) { get["on" + type] = fn; }, scrollTo() {} },
     fetch: typeof bank === "function" ? bank : async () => ({ ok: true, json: async () => bank }),
     confirm: (message) => get.confirm?.(message) ?? true,
@@ -575,6 +577,8 @@ test("an older tab can finish without overwriting or deleting newer saved answer
   assert.equal(storage.get("csa.session"), newer);
   first("finishBtn").click();
   assert.equal(first("rWrong").textContent, 1);
+  assert.equal(first("scoreNotice").hidden, false);
+  assert.equal(storage.has("csa.stats"), false);
   first.confirm = () => false;
   first("retryWrongBtn").click();
   assert.equal(first("screen-results").classList.contains("hidden"), false);
@@ -809,4 +813,59 @@ test("reload the bank once after a failed request and resume the quiz saved duri
   assert.equal(storage.get(key), raw);
   get("resumeBtn").click();
   assert.deepEqual(JSON.parse(storage.get(key)).answers, { 11: ["B"] });
+});
+
+test("a second finish before the storage event arrives leaves the first score intact", async () => {
+  const storage = new Map();
+  const first = await boot([single], storage);
+  first("startBtn").click();
+  const second = await boot([single], storage);
+  second("resumeBtn").click();
+  second("finishBtn").click();
+  assert.equal(second("scoreNotice").hidden, true);
+  const recorded = storage.get("csa.stats");
+  assert.equal(JSON.parse(recorded).attempts, 1);
+  first("finishBtn").click();
+  assert.equal(first("scoreNotice").hidden, false);
+  assert.equal(storage.get("csa.stats"), recorded);
+  assert.equal(storage.has("csa.session"), false);
+  first("newBtn").click();
+  first("startBtn").click();
+  first("finishBtn").click();
+  assert.equal(first("scoreNotice").hidden, true);
+  assert.equal(JSON.parse(storage.get("csa.stats")).attempts, 2);
+});
+
+test("replacing an untouched quiz with the same questions starts a distinct attempt", async () => {
+  const storage = new Map();
+  const first = await boot([single], storage);
+  first("startBtn").click();
+  const before = JSON.parse(storage.get("csa.session"));
+  const second = await boot([single], storage);
+  second("resumeBtn").click();
+  second("homeBrand").click();
+  second("startBtn").click();
+  const after = JSON.parse(storage.get("csa.session"));
+  assert.notEqual(after.attemptId, before.attemptId);
+  assert.deepEqual({ ...after, attemptId: before.attemptId }, before);
+  first("finishBtn").click();
+  assert.equal(first("scoreNotice").hidden, false);
+  assert.deepEqual(JSON.parse(storage.get("csa.session")), after);
+  assert.equal(storage.has("csa.stats"), false);
+});
+
+test("a replacement confirmation cannot discard a more recent edit from another tab", async () => {
+  const storage = new Map();
+  const first = await boot([single], storage);
+  first("startBtn").click();
+  const second = await boot([single], storage);
+  second("resumeBtn").click();
+  first("homeBrand").click();
+  first.confirm = () => { second("flagBtn").click(); return true; };
+  first("startBtn").click();
+  assert.equal(first("replaceNotice").hidden, false);
+  assert.deepEqual(JSON.parse(storage.get("csa.session")).flagged, [11]);
+  first("resumeBtn").click();
+  assert.equal(first("replaceNotice").hidden, true);
+  assert.equal(first("flagBtn")["aria-pressed"], "true");
 });

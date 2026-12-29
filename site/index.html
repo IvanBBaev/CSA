@@ -21,6 +21,9 @@
   </header>
 
   <main class="wrap">
+    <p id="replaceNotice" role="status" hidden>
+      Another tab changed the quiz while you were confirming. Review the saved attempt before starting over.
+    </p>
     <p id="storageNotice" role="status" hidden>
       Browser storage is limited. Some changes stay in this tab only.
       Reloading can restore older progress. Download your history before leaving.
@@ -143,6 +146,9 @@
     <!-- ========== RESULTS SCREEN ========== -->
     <section id="screen-results" class="hidden">
       <div class="card">
+        <p id="scoreNotice" role="status" hidden>
+          The saved quiz changed in another tab. This score is for review only and does not change your history.
+        </p>
         <div class="score-ring">
           <div class="ring" id="ring"><div class="inner"><div><div class="pct" id="scorePct">0%</div><div class="pl">Score</div></div></div></div>
           <div class="result-stats">

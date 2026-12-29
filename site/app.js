@@ -274,9 +274,12 @@
   // Timers and unload handlers from an older tab must not revive a finished
   // quiz or erase answers that a different tab has since saved.
   let savedQuiz;
-  function followQuiz(raw) {
+  let attemptId;
+  function followQuiz(raw, id) {
     savedQuiz = raw;
+    attemptId = typeof id === "string" && /^\d{1,10}-\d{1,10}$/.test(id) ? id : undefined;
     $("sessionNotice").hidden = true;
+    $("replaceNotice").hidden = true;
   }
   function canSaveQuiz() {
     if (savedQuiz === undefined) return false;
@@ -288,14 +291,20 @@
   function replaceQuiz() {
     const raw = readSaved(LS.session);
     if (peekSession(raw) && !confirm("Replace your saved quiz and start over?")) return false;
-    followQuiz(raw);
+    // Replacing an untouched quiz can produce exactly the same order and answers.
+    if (readSaved(LS.session) !== raw) {
+      $("replaceNotice").hidden = false;
+      refreshStartStats();
+      return false;
+    }
+    followQuiz(raw, crypto.getRandomValues(new Uint32Array(2)).join("-"));
     return true;
   }
 
   const saveSession = () => {
     if (!S || S.finished) return;
     const slim = {
-      mode: S.mode, order: S.order, answers: S.answers,
+      attemptId, mode: S.mode, order: S.order, answers: S.answers,
       flagged: [...S.flagged], revealed: [...S.revealed], idx: S.idx,
       elapsed: S.elapsed, shuffleMap: S.shuffleMap, showCounts: S.showCounts,
     };
@@ -840,7 +849,10 @@
     st.history = [...(st.history || []), pct].slice(-30);
     st.histAt = [...(st.histAt || []), Date.now()].slice(-30);
     st.lastPct = pct;
-    saveStats(st);
+    // A second tab may have finished this quiz, even while the dialog was open.
+    const currentQuiz = canSaveQuiz();
+    $("scoreNotice").hidden = currentQuiz;
+    if (currentQuiz) saveStats(st);
     clearSession();
 
     showResults({ correct, wrong, skip, pct, passed });
@@ -1023,7 +1035,7 @@
     const raw = readSaved(LS.session);
     const sess = peekSession(raw);
     if (!sess) return refreshStartStats();
-    followQuiz(raw);
+    followQuiz(raw, sess.attemptId);
     startSession(sess);
   };
   $("homeBrand").onclick = () => {

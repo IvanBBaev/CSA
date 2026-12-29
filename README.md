@@ -65,9 +65,9 @@ After restoring one without topic counts, finish two graded attempts to compare.
 ## Using more than one tab
 
 The browser keeps one resumable quiz. If another tab changes or finishes it,
-the older tab stops saving progress. You can finish there for a score, or go
-home to resume the saved quiz. Starting over or retrying missed questions
-asks before replacing a saved attempt.
+the older tab stops saving progress. Finish there to review your answers
+without recording a second score, or go home to resume the saved quiz.
+Starting over or retrying missed questions asks before replacing a saved attempt.
 
 ## Saved results
 
