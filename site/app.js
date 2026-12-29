@@ -1917,7 +1917,7 @@
     // Match the sections on screen, but identify each question by its
     // position in the learner's shuffled attempt as well as its bank ID.
     const positions = new Map(S.order.map((id, i) => [id, i + 1]));
-    const indexOf = new Map();
+    const reviewItems = new Map();
     const selected = new Set();
     const selectors = new Map();
     practice.onclick = () => {
@@ -1943,6 +1943,7 @@
         else selected.delete(id);
         practice.disabled = !selected.size;
         option.textContent = label + (box.checked ? " · Selected" : "");
+        item.setAttribute("aria-label", option.textContent);
         count.textContent = selected.size
           ? `${selected.size} question${selected.size === 1 ? "" : "s"} selected for practice.`
           : "No questions selected for practice.";
@@ -1954,7 +1955,8 @@
       item.setAttribute("role", "group");
       item.setAttribute("aria-label", label);
       item.setAttribute("aria-describedby", "reviewKeys");
-      indexOf.set(item, index);
+      item.setAttribute("aria-keyshortcuts", "Space");
+      reviewItems.set(item, { index, box });
     }
     entries.forEach(addTarget);
     target.value = "0";
@@ -1976,7 +1978,16 @@
         return;
       }
       // Let links and retry buttons within a review keep their native keys.
-      const current = event.target === list ? -1 : indexOf.get(event.target);
+      const review = reviewItems.get(event.target);
+      if (review && event.key === " ") {
+        event.preventDefault();
+        if (!event.repeat) {
+          review.box.checked = !review.box.checked;
+          review.box.onchange();
+        }
+        return;
+      }
+      const current = event.target === list ? -1 : review?.index;
       if (current === undefined) return;
       switch (event.key) {
         case "ArrowDown": visit(Math.min(entries.length - 1, current + 1)); break;
