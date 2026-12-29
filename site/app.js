@@ -668,6 +668,10 @@
   // topic with no matches should not fall back to the entire bank.
   const bankTopics = new Map();
   function loadStudyTopics() {
+    const illustrated = BANK.some((q) => q.image);
+    $("imageChoice").classList.toggle("hidden", !illustrated);
+    $("imagesOnly").disabled = !illustrated;
+    if (!illustrated) $("imagesOnly").checked = false;
     bankTopics.clear();
     for (const q of BANK) bankTopics.set(q.id, topicOf(q));
     const select = $("studyTopic");
@@ -688,7 +692,10 @@
     if ($("incSingle").checked) types.push("single");
     if ($("incMulti").checked) types.push("multi");
     const topic = $("studyTopic").value;
-    const pool = BANK.filter((q) => types.includes(q.type) && (!topic || bankTopics.get(q.id) === topic));
+    const illustrated = $("imagesOnly").checked;
+    const pool = BANK.filter((q) =>
+      types.includes(q.type) && (!topic || bankTopics.get(q.id) === topic) && (!illustrated || q.image)
+    );
     return $("dedupe").checked ? dedupeQuestions(pool) : pool;
   }
 
@@ -818,7 +825,8 @@
   function buildOrder() {
     let pool = availableQuestions();
     if (!pool.length) {
-      toast($("studyTopic").value ? "No questions match this topic and these filters" : "Select at least one question type");
+      if ($("imagesOnly").checked) toast("No illustrations match the selected topic and question types");
+      else toast($("studyTopic").value ? "No questions match this topic and these filters" : "Select at least one question type");
       return null;
     }
 
@@ -1449,6 +1457,19 @@
     const skips = S.order.filter((id) => gradeOne(qById(id)) === "skip");
     const flagged = S.order.filter((id) => S.flagged.has(id));
     renderFocusSets();
+    const illustrated = S.order.filter((id) => {
+      const q = qById(id);
+      return q.image && gradeOne(q) !== "correct";
+    });
+    const completed = S;
+    const images = $("retryImagesBtn");
+    images.disabled = !illustrated.length;
+    images.classList.toggle("hidden", !illustrated.length);
+    images.textContent = `Practice missed illustrations (${illustrated.length})`;
+    images.onclick = () => {
+      if (S !== completed || !S.finished || !illustrated.length) return;
+      retryQuestions(illustrated, { keepOrder: true, mode: "practice" });
+    };
     const skipped = $("retrySkippedBtn");
     skipped.classList.toggle("hidden", !skips.length);
     skipped.disabled = !skips.length;
@@ -1577,7 +1598,7 @@
   $("newBtn").onclick = () => { S = null; refreshStartStats(); show("start"); };
 
   // Keep the top question count in sync with the type + dedupe filters.
-  ["studyTopic", "dedupe", "incSingle", "incMulti"].forEach((id) =>
+  ["studyTopic", "imagesOnly", "dedupe", "incSingle", "incMulti"].forEach((id) =>
     $(id).addEventListener("change", refreshStartStats)
   );
 

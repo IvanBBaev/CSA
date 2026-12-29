@@ -98,6 +98,10 @@
           <label for="studyTopic">Study topic</label>
           <select id="studyTopic" aria-describedby="topicPool"></select>
         </div>
+        <div class="check-row hidden" id="imageChoice">
+          <input type="checkbox" id="imagesOnly" />
+          <label for="imagesOnly">Only questions with illustrations</label>
+        </div>
         <p id="topicPool" class="muted" role="status"></p>
       </div>
 
@@ -220,6 +224,7 @@
         </div>
         <button type="button" class="btn-ghost hidden" id="retrySkippedBtn" disabled>Answer skipped questions</button>
         <button type="button" class="btn-ghost hidden" id="retryFlaggedBtn" disabled>Retry flagged questions</button>
+        <button type="button" class="btn-ghost hidden" id="retryImagesBtn" disabled>Practice missed illustrations</button>
       </div>
 
       <section id="focusSet" class="card hidden" aria-labelledby="focusTitle">

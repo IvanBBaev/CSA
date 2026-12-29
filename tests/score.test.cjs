@@ -1982,3 +1982,70 @@ test("a topic with no matching types leaves the saved quiz untouched", async () 
   get("studyTopic").onchange();
   assert.equal(get("topicPool").textContent, "1 matching question");
 });
+
+test("the illustration filter precedes duplicate removal and respects the selected topic", async () => {
+  const panel = { image: "images/figure.png", imageAlt: "Circle above a box." };
+  const bank = [
+    { ...single, topic: "Reports" },
+    { ...single, id: 12, topic: "Reports", ...panel },
+    { ...single, id: 13, topic: "Knowledge", text: "Choose an article.", ...panel },
+    { ...single, id: 14, topic: "Automation", text: "Choose an action." },
+  ];
+  const storage = new Map();
+  const get = await boot(bank, storage);
+  assert.equal(get("imagesOnly").disabled, false);
+  get("imagesOnly").checked = true;
+  get("imagesOnly").onchange();
+  assert.equal(get("topicPool").textContent, "2 matching questions");
+  get("dedupe").checked = true;
+  get("studyTopic").value = "Automation";
+  get("studyTopic").onchange();
+  get("startBtn").click();
+  assert.equal(storage.has("csa.session"), false);
+  assert.match(get("toast").textContent, /No illustrations/);
+  get("studyTopic").value = "Reports";
+  get("studyTopic").onchange();
+  assert.equal(get("countAll").textContent, "All (1)");
+  get("startBtn").click();
+  assert.deepEqual(JSON.parse(storage.get("csa.session")).order, [12]);
+  assert.equal(get("qImage").children[0].alt, panel.imageAlt);
+
+  const plain = await boot([single], new Map());
+  assert.equal(plain("imagesOnly").disabled, true);
+  assert.ok(plain("imageChoice").classList.contains("hidden"));
+});
+
+test("illustrated practice keeps the missed order, flags and answer permutations only", async () => {
+  const illustrated = { ...single, image: "images/item.png", imageAlt: "Nested rings." };
+  const bank = [single, ...[12, 13, 14].map((id) => ({ ...illustrated, id }))];
+  const saved = {
+    order: [14, 11, 12, 13], mode: "exam", answers: { 11: ["C"], 12: ["B"], 13: ["A"] },
+    flagged: [11, 13], shuffleMap: {
+      11: [1, 0, 3, 2], 12: [0, 1, 2, 3], 13: [3, 2, 1, 0], 14: [2, 1, 0, 3],
+    },
+  };
+  const storage = new Map([["csa.session", JSON.stringify(saved)]]);
+  const get = await boot(bank, storage);
+  get("resumeBtn").click();
+  get("finishBtn").click();
+  const button = get("retryImagesBtn");
+  assert.equal(button.textContent, "Practice missed illustrations (2)");
+  const previous = button.onclick;
+  button.click();
+  const practice = JSON.parse(storage.get("csa.session"));
+  assert.equal(practice.mode, "practice");
+  assert.deepEqual(practice.order, [14, 13]);
+  assert.deepEqual(practice.flagged, [13]);
+  assert.deepEqual(practice.answers, {});
+  assert.deepEqual(practice.shuffleMap, { 14: saved.shuffleMap[14], 13: saved.shuffleMap[13] });
+  get("qOptions").children[0].click();
+  const progress = storage.get("csa.session");
+  previous();
+  assert.equal(storage.get("csa.session"), progress);
+
+  const clean = await boot([single], new Map());
+  clean("startBtn").click();
+  clean("finishBtn").click();
+  assert.equal(clean("retryImagesBtn").disabled, true);
+  assert.ok(clean("retryImagesBtn").classList.contains("hidden"));
+});

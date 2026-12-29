@@ -108,6 +108,11 @@ results. The count updates with the other filters before the question limit
 and shuffle apply. **All topics** clears this filter. A saved quiz keeps its
 original questions even when another topic is selected.
 
+Select **Only questions with illustrations** to combine image practice with a
+topic or question type. **Practice missed illustrations** on the results screen
+starts a practice set with only incorrect and skipped illustrated questions.
+The review still links each illustration to its full-size version.
+
 On the results screen, choose a topic to retry its incorrect and skipped
 questions with immediate feedback. Topics are estimated from question wording. The largest set appears first.
 The retry keeps question order, flags and shuffled choices. Previous answers
