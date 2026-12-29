@@ -68,6 +68,9 @@ The browser keeps one resumable quiz. If another tab changes or finishes it,
 the older tab stops saving progress. Finish there to review your answers
 without recording a second score, or go home to resume the saved quiz.
 Starting over or retrying missed questions asks before replacing a saved attempt.
+If the browser saves a score but cannot remove the completed attempt, the
+local history keeps its identifier so a reload cannot grade it twice.
+Downloaded history excludes this identifier.
 
 ## Saved results
 

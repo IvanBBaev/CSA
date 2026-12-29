@@ -328,6 +328,10 @@
       }
       // A different tab can finish a quiz while the confirmation is open.
       if (!stillCurrent()) return;
+      // A history file must neither import another device's local marker
+      // nor bring back a completed attempt after a failed removal.
+      const closed = storedAttempt(current, "closedAttempt");
+      if (closed) stats.closedAttempt = closed;
       const restored = JSON.stringify(stats);
       localStorage.setItem(LS.stats, restored);
       recent.set(LS.stats, restored);
@@ -345,16 +349,27 @@
   // quiz or erase answers that a different tab has since saved.
   let savedQuiz;
   let attemptId;
+  const validAttempt = (id) => typeof id === "string" && /^\d{1,10}-\d{1,10}$/.test(id);
+  function storedAttempt(raw, field) {
+    if (!raw?.includes('"' + field + '"')) return;
+    try {
+      const id = JSON.parse(raw)?.[field];
+      if (validAttempt(id)) return id;
+    } catch { /* An unreadable entry cannot identify an attempt. */ }
+  }
+  function closedQuiz(id) {
+    return validAttempt(id) && storedAttempt(readSaved(LS.stats), "closedAttempt") === id;
+  }
   function followQuiz(raw, id) {
     savedQuiz = raw;
-    attemptId = typeof id === "string" && /^\d{1,10}-\d{1,10}$/.test(id) ? id : undefined;
+    attemptId = validAttempt(id) ? id : crypto.getRandomValues(new Uint32Array(2)).join("-");
     $("sessionNotice").hidden = true;
     $("pausedConflict").hidden = true;
     $("replaceNotice").hidden = true;
   }
   function canSaveQuiz() {
     if (savedQuiz === undefined) return false;
-    if (readSaved(LS.session) === savedQuiz) return true;
+    if (readSaved(LS.session) === savedQuiz && !closedQuiz(attemptId)) return true;
     savedQuiz = undefined;
     $("sessionNotice").hidden = false;
     $("pausedConflict").hidden = false;
@@ -369,7 +384,7 @@
       refreshStartStats();
       return false;
     }
-    followQuiz(raw, crypto.getRandomValues(new Uint32Array(2)).join("-"));
+    followQuiz(raw);
     return true;
   }
 
@@ -438,7 +453,7 @@
   const peekSession = (raw = readSaved(LS.session)) => {
     try {
       const saved = JSON.parse(raw);
-      if (!Array.isArray(saved?.order) || saved.order.length > BANK.length) return null;
+      if (!Array.isArray(saved?.order) || saved.order.length > BANK.length || closedQuiz(saved.attemptId)) return null;
       const updated = [];
       if (saved.revisions !== undefined) {
         const tags = saved.revisions;
@@ -1140,8 +1155,14 @@
     // A second tab may have finished this quiz, even while the dialog was open.
     const currentQuiz = canRecordScore();
     $("scoreNotice").hidden = currentQuiz;
-    if (currentQuiz) saveStats(st);
     clearSession();
+    if (currentQuiz) {
+      // If removal failed, the durable quiz is still visible to other tabs.
+      // Remember only that ID with the grade, even across a later tab-only run.
+      const pending = storedAttempt(temporary.get(LS.session), "attemptId");
+      if (pending && (pending === attemptId || closedQuiz(pending))) st.closedAttempt = pending;
+      saveStats(st);
+    }
 
     showResults({ correct, wrong, skip, pct, passed });
     renderTopicChanges(previous, current);
@@ -1553,8 +1574,8 @@
   loadQuestions(false);
 
   window.addEventListener("storage", (event) => {
-    if (!BANK.length || temporary.has(LS.session)) return;
-    if (event.key !== LS.session && event.key !== null) return;
+    if (!BANK.length || (temporary.has(LS.session) && event.key !== LS.stats)) return;
+    if (event.key !== LS.session && event.key !== LS.stats && event.key !== null) return;
     if (!S) refreshStartStats();
     else if (!S.finished) canSaveQuiz();
   });

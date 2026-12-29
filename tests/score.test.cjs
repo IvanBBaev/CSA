@@ -1539,3 +1539,52 @@ test("restoring from history checks newer saved progress even without a storage 
   assert.equal(get("sessionNotice").hidden, false);
   assert.equal(storage.get(key), newer);
 });
+
+test("a saved grade retires its quiz across tabs when browser removal fails", async () => {
+  const storage = new Map();
+  const observer = await boot([single], storage);
+  observer("startBtn").click();
+  observer("qOptions").children[1].click();
+  const get = await boot([single], storage);
+  get("resumeBtn").click();
+  const key = "csa.session";
+  const stats = "csa.stats";
+  const saved = storage.get(key);
+  const id = JSON.parse(saved).attemptId;
+  assert.ok(id);
+  const remove = storage.delete.bind(storage);
+  storage.delete = () => { throw new Error("busy"); };
+  get("finishBtn").click();
+  assert.equal(storage.get(key), saved);
+  const graded = storage.get(stats);
+  assert.equal(JSON.parse(graded).closedAttempt, id);
+  assert.equal(JSON.parse(graded).attempts, 1);
+  observer.onstorage({ key: stats });
+  assert.equal(observer("sessionNotice").hidden, false);
+  observer.tick(6000);
+  observer("finishBtn").click();
+  assert.equal(observer("scoreNotice").hidden, false);
+  assert.equal(storage.get(stats), graded);
+  assert.equal(storage.get(key), saved);
+
+  const reloaded = await boot([single], storage);
+  assert.equal(reloaded("resumeRow").classList.contains("hidden"), true);
+  let link;
+  reloaded("historyDownload").onclick = () => { link = reloaded("historyDownload").href; };
+  reloaded("historyExport").click();
+  const backup = JSON.parse(decodeURIComponent(link.split(",")[1]));
+  assert.equal("closedAttempt" in backup.stats, false);
+  backup.stats.closedAttempt = "700-8";
+  await importHistory(reloaded, JSON.stringify(backup));
+  assert.equal(JSON.parse(storage.get(stats)).closedAttempt, id);
+  assert.equal(reloaded("resumeRow").classList.contains("hidden"), true);
+
+  reloaded.confirm = () => assert.fail("A finished quiz must not need replacing.");
+  reloaded("startBtn").click();
+  const fresh = storage.get(key);
+  assert.notEqual(JSON.parse(fresh).attemptId, id);
+  storage.delete = remove;
+  get("storageRetryBtn").click();
+  assert.equal(storage.get(key), fresh);
+  assert.equal(JSON.parse(storage.get(stats)).attempts, 1);
+});
