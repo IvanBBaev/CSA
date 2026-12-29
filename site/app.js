@@ -567,9 +567,10 @@
   }
   function replaceQuiz() {
     const raw = readSaved(LS.session);
-    // Even an attempt whose entire bank was retired belongs to the learner.
+    // Older and unreadable entries may have no attempt ID. Only a known
+    // finished attempt can be replaced without asking first.
     const id = storedAttempt(raw, "attemptId");
-    const occupied = id ? !closedQuiz(id) : !!peekSession(raw);
+    const occupied = raw !== null && !closedQuiz(id);
     if (occupied && !confirm("Replace your saved quiz and start over?")) return false;
     // Replacing an untouched quiz can produce exactly the same order and answers.
     if (readSaved(LS.session) !== raw) {

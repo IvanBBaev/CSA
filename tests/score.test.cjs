@@ -2938,3 +2938,25 @@ test("additional correct answers extend the review once without losing selected 
   expand();
   assert.equal(list.children.length, 3);
 });
+
+test("starting over cannot silently overwrite a quiz without a readable attempt id", async () => {
+  const storage = new Map();
+  const { get } = await pausedQuizFile(storage);
+  const key = "csa.session";
+  for (const raw of ["", "unreadable", '{"order":[999]}']) {
+    storage.set(key, raw);
+    let asked = 0;
+    get.confirm = () => { asked++; return false; };
+    get("startBtn").click();
+    assert.equal(asked, 1);
+    assert.equal(storage.get(key), raw);
+    assert.equal(get("screen-start").classList.contains("hidden"), false);
+  }
+  get.confirm = () => { storage.set(key, "newer"); return true; };
+  get("startBtn").click();
+  assert.equal(storage.get(key), "newer");
+  assert.equal(get("replaceNotice").hidden, false);
+  get.confirm = () => true;
+  get("startBtn").click();
+  assert.ok(JSON.parse(storage.get(key)).attemptId);
+});

@@ -147,8 +147,9 @@ cancels the pending import. A late file cannot replace your selection.
 
 **Discard saved quiz** removes the saved attempt in this browser after
 confirmation. Scores and preferences stay intact. If a quiz can no longer
-be opened, choose **Remove unusable saved quiz**. When the quiz is saved
-only in this tab, resolve the storage warning first.
+be opened, choose **Remove unusable saved quiz**. Starting over also asks
+before replacing an unreadable quiz. If the quiz is saved only in this tab,
+resolve the storage warning first.
 
 Use **Open saved quiz as a copy** beside Resume to try a different answer
 without changing the original attempt. The copy opens paused, with the
