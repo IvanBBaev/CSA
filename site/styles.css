@@ -107,6 +107,16 @@ a { color: var(--blue); }
 #scoreRows { margin-top: 10px; }
 #scoreRows summary { cursor: pointer; color: var(--accent); padding: 6px 0; }
 #scoreRows summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+#topicComparison p { line-height: 1.5; }
+#topicExplanation { color: var(--text-dim); font-size: .9rem; }
+#topicDetails td, #topicDetails th {
+  padding: .6rem .25rem; border-bottom: 1px solid var(--border); text-align: right;
+}
+#topicDetails th { overflow-wrap: anywhere; }
+#topicDetails th:first-child { text-align: left; }
+#topicDetails tbody th { font-weight: 500; }
+@media (max-width: 480px) { #topicDetails table { font-size: .875rem; } }
+#topicDetails table,
 #scoreRows table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 #scoreRows caption { padding: .5rem 0; text-align: left; }
 #scoreRows th, #scoreRows td {

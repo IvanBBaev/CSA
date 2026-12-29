@@ -148,6 +148,27 @@
         </div>
       </div>
 
+      <section id="topicComparison" class="card" aria-labelledby="topicsTitle">
+        <h2 id="topicsTitle">What changed your score?</h2>
+        <p id="topicDelta"></p>
+        <div id="topicDetails" class="hidden">
+          <table aria-labelledby="topicsTitle" aria-describedby="topicExplanation">
+            <thead>
+              <tr>
+                <th scope="col">Topic</th>
+                <th scope="col">Before</th>
+                <th scope="col">Now</th>
+                <th scope="col">Change</th>
+              </tr>
+            </thead>
+            <tbody id="topicChanges"></tbody>
+          </table>
+          <p id="topicExplanation">Each fraction shows correct answers out of attempts in that topic.
+            Change is the topic’s contribution to the total score in percentage points.
+            Topics are estimated from question wording. Different question mixes can change
+            the contributions even if topic accuracy stays the same.</p>
+        </div>
+      </section>
       <div id="reviewList"></div>
     </section>
   </main>

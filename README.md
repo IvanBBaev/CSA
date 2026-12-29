@@ -44,6 +44,21 @@ even though rounding to the nearest whole percentage would show 70%. Existing hi
 
 Run the offline scoring tests with `node --test --test-concurrency=1 tests/score.test.cjs`.
 
+## Score changes by topic
+
+The results page compares two consecutive graded attempts. It sorts topics by
+the size of their contribution to the change, up or down. If reports contributed
+one correct answer out of four graded questions and then two out of five, their
+contribution rose from 25 to 40 percentage points, a gain of 15. A change in the
+mix of questions can move the result. Skips are excluded, and a multi-select
+question counts once. Values are rounded for display only.
+
+A recognized topic label takes precedence. Otherwise the app estimates a study
+group from the question wording, with separate mixed and unclassified groups.
+They are local study aids. Only the most recent attempt's counts by topic are
+kept alongside the scores and included in a backup. Older histories still load.
+After restoring one without topic counts, finish two graded attempts to compare.
+
 ## Local history backups
 
 Open **Back up or restore scores** on the start screen. Download a JSON file to keep

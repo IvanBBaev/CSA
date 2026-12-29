@@ -281,3 +281,71 @@ test("cancellation, a concurrent score change and full storage preserve the last
   assert.match(await importHistory(get, json), /browser storage/);
   assert.equal(storage.get(historyKey), newer);
 });
+
+async function finishTopics(storage, bank, answers) {
+  const order = bank.map((q) => q.id);
+  storage.set("csa.session", JSON.stringify({ mode: "exam", order, answers }));
+  const get = await boot(bank, storage);
+  get("resumeBtn").click();
+  get("finishBtn").click();
+  return get;
+}
+
+test("topic contributions use graded totals, including changed mixes and skipped questions", async () => {
+  const storage = new Map();
+  const bank = [
+    { ...single, id: 1, text: "Choose a report." },
+    { ...single, id: 2, text: "Choose a dashboard." },
+    { ...single, id: 3, text: "Which roles?" },
+    { ...single, id: 4, text: "Identify the workflow." },
+    { ...single, id: 5, text: "A question about roles and tables." },
+    { ...single, id: 6, text: "An unlabelled item." },
+  ];
+  const first = await finishTopics(storage, bank, { 1: ["B"], 2: ["A"], 3: ["B"], 4: ["B"] });
+  assert.equal(first("scorePct").textContent, "75%");
+  assert.equal(first("topicDetails").classList.contains("hidden"), true);
+  const second = await finishTopics(storage, bank, {
+    1: ["B"], 2: ["B"], 3: ["A"], 5: ["B"], 6: ["A"],
+  });
+  assert.equal(second("scorePct").textContent, "60%");
+  assert.equal(second("topicDetails").classList.contains("hidden"), false);
+  assert.match(second("topicDelta").textContent, /−15\.0 percentage points/);
+  const rows = second("topicChanges").children;
+  assert.equal(rows[0].children[0].scope, "row");
+  assert.deepEqual(rows.map((row) => row.children.map((c) => c.textContent)), [
+    ["Automation", "1/1", "—", "−25.0"],
+    ["Users and access", "1/1", "0/1", "−25.0"],
+    ["Mixed topics", "—", "1/1", "+20.0"],
+    ["Reports", "1/2", "2/2", "+15.0"],
+    ["Unclassified", "—", "0/1", "0.0"],
+  ]);
+  assert.equal(JSON.stringify(JSON.parse(storage.get(historyKey)).topicCounts).includes("Choose"), false);
+  const empty = await finishTopics(storage, bank, {});
+  assert.equal(empty("topicDetails").classList.contains("hidden"), true);
+  assert.equal(JSON.parse(storage.get(historyKey)).topicCounts, undefined);
+  const next = await finishTopics(storage, bank, { 3: ["B"] });
+  assert.equal(next("topicChanges").children.length, 0);
+});
+
+test("topic history restores only recognized counts that support the previous score", async () => {
+  const storage = new Map();
+  const get = await boot([single], storage);
+  const row = { topic: "Reports", correct: 7, attempted: 10 };
+  const makeFile = (topicCounts) => JSON.stringify({ ...historyBackup, stats: { ...scores, topicCounts } });
+  for (const bad of [
+    [], [null], [row, row], [{ ...row, correct: 8 }], [{ ...row, topic: "Unknown" }],
+    [{ ...row, correct: -1 }], [{ ...row, attempted: 0 }], [{ ...row, attempted: 10.1 }],
+  ]) {
+    await importHistory(get, makeFile(bad));
+    assert.equal(storage.has(historyKey), false);
+  }
+  assert.match(await importHistory(get, makeFile([{ ...row, text: "ignore" }])), /History restored/);
+  assert.deepEqual(JSON.parse(storage.get(historyKey)).topicCounts, [row]);
+  let link;
+  get("historyDownload").onclick = () => { link = get("historyDownload").href; };
+  get("historyExport").click();
+  assert.deepEqual(JSON.parse(decodeURIComponent(link.split(",")[1])).stats.topicCounts, [row]);
+  const next = await finishTopics(storage, [{ ...single, topic: "Reports" }], { 11: ["B"] });
+  assert.match(next("topicDelta").textContent, /\+30\.0 percentage points/);
+  assert.equal(next("topicChanges").children.length, 1);
+});

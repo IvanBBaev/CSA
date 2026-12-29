@@ -84,6 +84,44 @@
     t._t = setTimeout(() => t.classList.remove("show"), 1800);
   }
 
+  // Study group estimates use the stem only. Options may be distractors.
+  const TOPICS = [
+    ["Forms and lists", /\b(?:forms?|list views?|list layout|breadcrumbs?|context menu|related lists?|filter conditions?)\b/],
+    ["Data model", /\b(?:data dictionary|tables?|field types?|dictionary entr(?:y|ies)|schema map|cmdb|configuration items?)\b/],
+    ["Users and access", /\b(?:access controls?|acls?|roles?|user groups?|impersonat\w*|user administration)\b/],
+    ["Automation", /\b(?:flow designer|subflows?|workflows?|business rules?|client scripts?|ui policies|ui policy|notifications?)\b/],
+    ["Service catalog", /\b(?:service catalog|catalog items?|record producers?|order guides?|requested items?)\b/],
+    ["Knowledge", /\bknowledge (?:bases?|articles?|management)\b/],
+    ["Reports", /\b(?:reports?|reporting|dashboards?|performance analytics)\b/],
+    ["Updates and imports", /\b(?:update sets?|import sets?|transform maps?|data sources?)\b/],
+  ];
+  const labels = new Set([...TOPICS.map(([label]) => label), "Mixed topics", "Unclassified"]);
+  function topicOf(q) {
+    if (labels.has(q.topic)) return q.topic;
+    const prompt = normKey(q);
+    const matches = TOPICS.filter(([, pattern]) => pattern.test(prompt));
+    if (!matches.length) return "Unclassified";
+    return matches.length === 1 ? matches[0][0] : "Mixed topics";
+  }
+
+  // Retain only aggregate counts for the last graded attempt. A stale or
+  // malformed breakdown must never be compared with a different score.
+  function checkedTopics(rows, pct) {
+    if (!Array.isArray(rows) || !rows.length || rows.length > labels.size) return null;
+    const counts = new Map();
+    let correct = 0, attempted = 0;
+    for (const row of rows) {
+      if (!row || !labels.has(row.topic) || counts.has(row.topic)) return null;
+      if (!Number.isSafeInteger(row.attempted) || !Number.isSafeInteger(row.correct) ||
+          row.attempted < 1 || row.correct < 0 || row.correct > row.attempted) return null;
+      counts.set(row.topic, { topic: row.topic, attempted: row.attempted, correct: row.correct });
+      correct += row.correct;
+      attempted += row.attempted;
+    }
+    if (!Number.isSafeInteger(attempted) || displayPercent((correct * 100) / attempted) !== pct) return null;
+    return [...counts.values()];
+  }
+
   // ---------- persistence ----------
   const loadStats = () => {
     try { return JSON.parse(localStorage.getItem(LS.stats)) || {}; }
@@ -102,7 +140,13 @@
     if (attempts === history.length && (best !== Math.max(...history) || worst !== Math.min(...history))) return null;
     if (!Array.isArray(histAt) || histAt.length > history.length ||
         !histAt.every((t) => Number.isSafeInteger(t) && t >= 0 && Number.isFinite(new Date(t).getTime()))) return null;
-    return { attempts, best, worst, history, histAt, lastPct: history[history.length - 1] };
+    const lastPct = history[history.length - 1];
+    const clean = { attempts, best, worst, history, histAt, lastPct };
+    if (stats.topicCounts !== undefined) {
+      clean.topicCounts = checkedTopics(stats.topicCounts, lastPct);
+      if (!clean.topicCounts) return null;
+    }
+    return clean;
   }
 
   $("historyExport").onclick = () => {
@@ -600,8 +644,17 @@
     stopTimer();
 
     let correct = 0, wrong = 0, skip = 0;
+    const topics = new Map();
     S.order.forEach((id) => {
-      const r = gradeOne(qById(id));
+      const question = qById(id);
+      const r = gradeOne(question);
+      if (r !== "skip") {
+        const topic = topicOf(question);
+        const row = topics.get(topic) || { topic, correct: 0, attempted: 0 };
+        row.attempted++;
+        if (r === "correct") row.correct++;
+        topics.set(topic, row);
+      }
       if (r === "correct") correct++;
       else if (r === "wrong") wrong++;
       else skip++;
@@ -612,6 +665,10 @@
 
     // persist stats
     const st = loadStats();
+    const previous = checkedTopics(st.topicCounts, Array.isArray(st.history) ? st.history.at(-1) : null);
+    const current = [...topics.values()];
+    if (graded) st.topicCounts = current;
+    else delete st.topicCounts;
     st.attempts = (st.attempts || 0) + 1;
     st.best = Math.max(st.best || 0, pct);
     st.worst = st.worst == null ? pct : Math.min(st.worst, pct);
@@ -622,6 +679,60 @@
     clearSession();
 
     showResults({ correct, wrong, skip, pct, passed });
+    renderTopicChanges(previous, current);
+  }
+
+  function renderTopicChanges(previous, current) {
+    const body = $("topicChanges");
+    body.innerHTML = "";
+    const details = $("topicDetails");
+    const summary = $("topicDelta");
+    details.classList.add("hidden");
+    if (!current.length) {
+      summary.textContent = "No questions were attempted. There is no score to compare.";
+      return;
+    }
+    if (!previous) {
+      summary.textContent = "Complete another graded attempt to compare topics.";
+      return;
+    }
+
+    const total = (rows, key) => rows.reduce((sum, row) => sum + row[key], 0);
+    const before = total(previous, "attempted"), now = total(current, "attempted");
+    const prior = new Map(previous.map((r) => [r.topic, r]));
+    const latest = new Map(current.map((r) => [r.topic, r]));
+    // Each topic contributes correct / ALL attempts to the score. The sum
+    // of the changes equals the difference of the two unrounded scores.
+    const delta = (a, b) => 100 * (b * before - a * now) / (before * now);
+    const signed = (value) => {
+      if (!value) return "0.0";
+      const abs = Math.abs(value);
+      if (abs < 0.1) return value > 0 ? "↑ <0.1" : "↓ <0.1";
+      return (value > 0 ? "+" : "−") + abs.toFixed(1);
+    };
+    const net = delta(total(previous, "correct"), total(current, "correct"));
+    summary.textContent = `Score change of ${signed(net)} percentage points (${before} graded before, ${now} now).`;
+    const fraction = (row) => row ? row.correct + "/" + row.attempted : "—";
+    const names = new Set([...prior.keys(), ...latest.keys()]);
+    const changes = [...names].map((topic) => {
+      const old = prior.get(topic), recent = latest.get(topic);
+      return { topic, old, recent, change: delta(old?.correct ?? 0, recent?.correct ?? 0) };
+    });
+    changes.sort((a, b) => Math.abs(b.change) - Math.abs(a.change) || a.topic.localeCompare(b.topic));
+    for (const { topic, old, recent, change } of changes) {
+      const tr = el("tr");
+      const heading = el("th");
+      heading.setAttribute("scope", "row");
+      heading.textContent = topic;
+      tr.appendChild(heading);
+      for (const value of [fraction(old), fraction(recent), signed(change)]) {
+        const cell = el("td");
+        cell.textContent = value;
+        tr.appendChild(cell);
+      }
+      body.appendChild(tr);
+    }
+    details.classList.remove("hidden");
   }
 
   function showResults({ correct, wrong, skip, pct, passed }) {
