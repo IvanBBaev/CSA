@@ -188,8 +188,14 @@ If an illustration fails to load, its description remains available. Select
 Requires `poppler` (`brew install poppler`) for `pdftotext`.
 
 ```bash
+python3 build-questions.py --check   # check saved keys and illustrations without the PDF
 python3 build-questions.py      # -> site/questions.json
 ```
+
+The read-only `--check` command needs only Python. It rejects duplicate JSON
+members or question numbers, unusable options, conflicting selection counts
+and keys that do not match the available answers. It also checks the image catalog. A failed check exits with
+a nonzero status and leaves the saved bank unchanged.
 
 The builder adds the illustrations and their alternative text after parsing the PDF.
 It checks each mapped question, image file and description before writing the bank.

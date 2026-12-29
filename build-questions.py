@@ -5,11 +5,13 @@ The CSA (ServiceNow Certified System Administrator) dump is the same SecExams
 format as CIS-DF but contains only single- and multi-answer questions (no
 drag-and-drop), so this parser is the CIS-DF one with the drag handling removed.
 """
+import argparse
 import json
+from pathlib import Path
 import re
 import subprocess
 
-from question_images import attach_illustrations
+from question_images import ILLUSTRATIONS, attach_illustrations, check_illustrations
 
 KEY_LABEL = re.compile(r"^[ \t]*Correct\s+Answer:[ \t]*", re.MULTILINE | re.IGNORECASE)
 KEY_MARK = re.compile(r"\(\s*Correct\s+Answer\s*\)", re.IGNORECASE)
@@ -142,27 +144,58 @@ def parse_questions(txt):
 
 
 def validate_keys(questions):
-    """Stop before replacing the bank when an extracted answer cannot be selected."""
-    if not questions:
+    """Apply the same checks to extracted rows and to a saved question bank."""
+    if not isinstance(questions, list) or not questions:
         raise ValueError("No questions extracted.")
+    seen = set()
     for question in questions:
-        number = question["id"]
-        if number < 1 or not question["text"].strip():
-            raise ValueError(f"Question #{number} needs a positive ID and a prompt.")
-        options = question["options"]
-        letters = [opt["letter"] for opt in options]
-        if len(letters) < 2 or letters != list("ABCDEFGHIJK"[:len(letters)]) or any(
-            not opt["text"].strip() for opt in options
-        ):
+        number = question.get("id") if isinstance(question, dict) else None
+        if type(number) is not int or not 1 <= number <= 2**53 - 1 or number in seen:
+            raise ValueError("Question IDs must be unique positive safe integers.")
+        seen.add(number)
+        stem = question.get("text")
+        if not isinstance(stem, str) or not stem.strip():
+            raise ValueError(f"Question #{number} needs a prompt.")
+        options = question.get("options")
+        if not isinstance(options, list) or len(options) < 2:
+            raise ValueError(f"Question #{number} needs at least two options.")
+        letters = []
+        for option in options:
+            if (not isinstance(option, dict) or not isinstance(option.get("text"), str)
+                    or not option["text"].strip()):
+                raise ValueError(f"Question #{number} needs nonempty options.")
+            letters.append(option.get("letter"))
+        if letters != list("ABCDEFGHIJK"[:len(letters)]):
             raise ValueError(f"Question #{number} needs distinct consecutive options from A.")
-        keys = question["correct"]
-        if not keys or len(set(keys)) != len(keys) or not set(keys).issubset(letters):
+        keys = question.get("correct")
+        if (not isinstance(keys, list) or not keys or any(key not in letters for key in keys)
+                or len(set(keys)) != len(keys)):
             raise ValueError(f"Question #{number} has an invalid answer key.")
-        required = expected_count(question["text"], number)
+        required = expected_count(stem, number)
         if required is not None and len(keys) != required:
             raise ValueError(f"Question #{number} has an inconsistent selection count.")
-        if question["type"] != ("multi" if len(keys) > 1 else "single"):
+        if question.get("type") != ("multi" if len(keys) > 1 else "single"):
             raise ValueError(f"Question #{number} has the wrong question type.")
+
+
+def distinct_object(pairs):
+    """Reject duplicate JSON members before a later answer can replace an earlier one."""
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("Duplicate JSON member in question data.")
+        obj[key] = value
+    return obj
+
+
+def check_site(root, catalog=ILLUSTRATIONS):
+    """Validate the saved bank without extracting the PDF or replacing any file."""
+    site = Path(root) / "site"
+    bank = (site / "questions.json").read_text(encoding="utf-8")
+    questions = json.loads(bank, object_pairs_hook=distinct_object)
+    validate_keys(questions)
+    check_illustrations(questions, site, catalog)
+    return len(questions)
 
 
 def main():
@@ -182,4 +215,15 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Validate the saved bank without rebuilding it.")
+    args = parser.parse_args()
+    try:
+        if args.check:
+            count = check_site(Path(__file__).resolve().parent)
+            print(f"Checked {count} saved questions.")
+        else:
+            main()
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        action = "check" if args.check else "build"
+        raise SystemExit(f"Could not {action} the question bank. {error}") from None

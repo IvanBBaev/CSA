@@ -1,4 +1,6 @@
 import runpy
+import json
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -149,3 +151,50 @@ class DuplicateHeaderTest(unittest.TestCase):
             for source in [self.row + other, other + self.row]:
                 with self.subTest(source=source), self.assertRaisesRegex(ValueError, "Question #7"):
                     validate_keys(parse_questions(source))
+
+class SavedBankTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.site = self.root / "site"
+        self.site.mkdir()
+        self.path = self.site / "questions.json"
+        self.single = {
+            "id": 3, "type": "single", "text": "Pick a shape.",
+            "options": [{"letter": "A", "text": "Circle"}, {"letter": "B", "text": "Star"}],
+            "correct": ["B"],
+        }
+        self.multi = {**self.single, "id": 5, "text": "Select two.", "type": "multi", "correct": ["A", "B"]}
+
+    def check(self, contents):
+        self.path.write_text(contents, encoding="utf-8")
+        try:
+            return builder["check_site"](self.root, {})
+        finally:
+            self.assertEqual(self.path.read_text(encoding="utf-8"), contents)
+
+    def test_complete_bank_needs_no_source_document(self):
+        self.assertEqual(self.check(json.dumps([self.single, self.multi], indent=2)), 2)
+
+    def test_edited_banks_fail_without_getting_replaced(self):
+        for rows in [
+            [], {}, [None], [self.single, self.single], [{**self.single, "id": True}],
+            [{**self.single, "id": 2**53}], [{**self.single, "options": None}],
+            [{**self.single, "options": [{"letter": "A", "text": "Circle"}, {}]}],
+            [{**self.single, "correct": "B"}], [{**self.single, "correct": [[]]}],
+            [{**self.single, "correct": ["C"]}], [{**self.multi, "correct": ["A", "A"]}],
+            [{**self.multi, "text": "Select three."}], [{**self.multi, "type": "single"}],
+        ]:
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                self.check(json.dumps(rows))
+        duplicate = json.dumps([self.single]).replace('"correct":', '"correct": ["A"], "correct":')
+        with self.assertRaisesRegex(ValueError, "Duplicate JSON"):
+            self.check(duplicate)
+        with self.assertRaises(ValueError):
+            self.check("[")
+
+    def test_a_valid_key_cannot_hide_a_stale_illustration(self):
+        saved = {**self.single, "image": "images/shape.svg", "imageAlt": "A circle."}
+        with self.assertRaisesRegex(ValueError, "Question #3"):
+            self.check(json.dumps([saved]))

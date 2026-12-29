@@ -69,17 +69,21 @@ def attach_illustrations(questions, folder=Path("site/images"), catalog=ILLUSTRA
             question.update(mapped[question["id"]])
 
 
-def check_site(site, catalog=ILLUSTRATIONS):
-    """Verify the saved bank without regenerating it or requiring the source PDF."""
-    site = Path(site)
-    questions = json.loads((site / "questions.json").read_text(encoding="utf-8"))
-    mapped = _expected(questions, site / "images", catalog)
+def check_illustrations(questions, site, catalog=ILLUSTRATIONS):
+    """Verify the saved rows against their catalog and the deployed files."""
+    mapped = _expected(questions, Path(site) / "images", catalog)
     for question in questions:
         number = question["id"]
         saved = {key: question[key] for key in ("image", "imageAlt") if key in question}
         if saved != mapped.get(number, {}):
             raise ValueError(f"Question #{number} has missing, unexpected or outdated illustration data")
     return len(mapped)
+
+
+def check_site(site, catalog=ILLUSTRATIONS):
+    """Check illustrations alone without regenerating the question bank."""
+    bank = Path(site) / "questions.json"
+    return check_illustrations(json.loads(bank.read_text(encoding="utf-8")), site, catalog)
 
 
 if __name__ == "__main__":
