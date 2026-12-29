@@ -69,6 +69,12 @@ the older tab stops saving progress. You can finish there for a score, or go
 home to resume the saved quiz. Starting over or retrying missed questions
 asks before replacing a saved attempt.
 
+## Saved results
+
+The chart uses the latest consecutive valid scores, up to 30. Dates are aligned
+with the most recent scores, including after a restore from an older browser.
+A damaged entry cannot stop grading. Backup imports still require valid data.
+
 ## Limited browser storage
 
 If browser storage is blocked or full, keep the tab open. You can finish and

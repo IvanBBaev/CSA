@@ -151,9 +151,40 @@
   }
 
   // ---------- persistence ----------
+  const score = (p) => Number.isFinite(p) && p >= 0 && p <= 100;
+  const validTime = (t) => Number.isSafeInteger(t) && t >= 0 && Number.isFinite(new Date(t).getTime());
+  // A history is a consecutive series ending at the last attempt. Stop at
+  // a damaged entry so a score can never acquire another attempt's date.
+  function latestValid(values, limit, accepts) {
+    if (!Array.isArray(values)) return [];
+    let start = values.length;
+    while (start && values.length - start < limit && accepts(values[start - 1])) start--;
+    return values.slice(start);
+  }
+
   const loadStats = () => {
-    try { return JSON.parse(readSaved(LS.stats)) || {}; }
+    let saved;
+    try { saved = JSON.parse(readSaved(LS.stats)); }
     catch { return {}; }
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
+    const attempts = Number.isSafeInteger(saved.attempts) && saved.attempts >= 0 &&
+      saved.attempts < Number.MAX_SAFE_INTEGER ? saved.attempts : 0;
+    const history = latestValid(saved.history, 30, score);
+    const histAt = latestValid(saved.histAt, history.length, validTime);
+    const retained = history.length === 30 ? saved.history.length : history.length;
+    const clean = { attempts: Math.max(attempts, retained), history, histAt };
+    if (clean.attempts > history.length) {
+      if (score(saved.best)) clean.best = saved.best;
+      if (score(saved.worst)) clean.worst = saved.worst;
+    }
+    if (history.length) {
+      clean.best = Math.max(clean.best ?? 0, ...history);
+      clean.worst = Math.min(clean.worst ?? 100, ...history);
+      clean.lastPct = history.at(-1);
+    }
+    const topics = checkedTopics(saved.topicCounts, clean.lastPct);
+    if (topics) clean.topicCounts = topics;
+    return clean;
   };
   const saveStats = (s) => writeSaved(LS.stats, JSON.stringify(s));
 
@@ -161,13 +192,12 @@
   function historyStats(stats) {
     if (!stats || typeof stats !== "object") return null;
     const { attempts, history, histAt = [], best, worst } = stats;
-    const score = (p) => Number.isFinite(p) && p >= 0 && p <= 100;
     if (!Array.isArray(history) || !history.length || history.length > 30 || !history.every(score)) return null;
     if (!Number.isSafeInteger(attempts) || attempts < history.length || attempts >= Number.MAX_SAFE_INTEGER) return null;
     if (!score(best) || !score(worst) || best < Math.max(...history) || worst > Math.min(...history)) return null;
     if (attempts === history.length && (best !== Math.max(...history) || worst !== Math.min(...history))) return null;
     if (!Array.isArray(histAt) || histAt.length > history.length ||
-        !histAt.every((t) => Number.isSafeInteger(t) && t >= 0 && Number.isFinite(new Date(t).getTime()))) return null;
+        !histAt.every(validTime)) return null;
     const lastPct = history[history.length - 1];
     const clean = { attempts, best, worst, history, histAt, lastPct };
     if (stats.topicCounts !== undefined) {
@@ -800,7 +830,7 @@
     const current = [...topics.values()];
     if (graded) st.topicCounts = current;
     else delete st.topicCounts;
-    st.attempts = (st.attempts || 0) + 1;
+    st.attempts = Math.min(Number.MAX_SAFE_INTEGER - 1, (st.attempts || 0) + 1);
     st.best = Math.max(st.best || 0, pct);
     st.worst = st.worst == null ? pct : Math.min(st.worst, pct);
     st.history = [...(st.history || []), pct].slice(-30);

@@ -606,3 +606,50 @@ test("finishing in another tab prevents resurrection on home, unload or a later 
   first.onbeforeunload();
   assert.equal(storage.get("csa.session"), next);
 });
+
+test("damaged local totals and non-array history cannot stop a quiz from finishing", async () => {
+  const broken = { attempts: "8", best: 110, worst: -2, history: { length: 1 }, histAt: true };
+  for (const raw of ["null", "[]", "true", "1", "{", JSON.stringify(broken)]) {
+    const storage = new Map([[historyKey, raw]]);
+    const get = await boot([single], storage);
+    assert.equal(storage.get(historyKey), raw);
+    assert.equal(get("statHistory").innerHTML, "");
+    get("startBtn").click();
+    get("qOptions").children[1].click();
+    get("finishBtn").click();
+    const result = JSON.parse(storage.get(historyKey));
+    assert.deepEqual(result.history, [100]);
+    assert.deepEqual([result.attempts, result.best, result.worst], [1, 100, 100]);
+    assert.equal(result.histAt.length, 1);
+    assert.equal(storage.has("csa.session"), false);
+  }
+});
+
+test("recover the consecutive score suffix without moving dates or renumbering attempts", async () => {
+  const stamp = Date.UTC(2026, 8, 3, 12);
+  const old = {
+    attempts: 43, best: 100, worst: 0,
+    history: [30, "<b>invalid score</b>", 70, 90],
+    histAt: [1000, "missing", stamp],
+  };
+  const storage = new Map([[historyKey, JSON.stringify(old)]]);
+  const get = await boot([single], storage);
+  const html = get("statHistory").innerHTML;
+  assert.match(html, /Attempt 42 · #42: 70%/);
+  assert.ok(html.includes("Attempt 43 · " + new Date(stamp).toLocaleDateString() + ": 90%"));
+  assert.doesNotMatch(html, /Invalid Date|invalid score|Attempt 40|Attempt 41/);
+  assert.deepEqual(JSON.parse(storage.get(historyKey)), old);
+  get("startBtn").click();
+  get("qOptions").children[0].click();
+  get("finishBtn").click();
+  const saved = JSON.parse(storage.get(historyKey));
+  assert.equal(saved.attempts, 44);
+  assert.deepEqual(saved.history, [70, 90, 0]);
+  assert.equal(saved.histAt.length, 2);
+  assert.equal(saved.histAt[0], stamp);
+  get("newBtn").click();
+  let exported;
+  get("historyDownload").onclick = () => { exported = get("historyDownload").href; };
+  get("historyExport").click();
+  assert.deepEqual(JSON.parse(decodeURIComponent(exported.split(",")[1])).stats, saved);
+});
