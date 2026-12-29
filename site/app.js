@@ -1066,9 +1066,46 @@
 
   // ---------- boot ----------
   applyTheme(readSaved(LS.theme) || "dark");
+  function validateBank(questions) {
+    if (!Array.isArray(questions) || !questions.length) {
+      throw new Error("The question bank is empty or invalid.");
+    }
+    const ids = new Set();
+    const text = (value) => typeof value === "string" && value.trim().length > 0;
+    for (const q of questions) {
+      if (!Number.isSafeInteger(q?.id) || q.id < 1 || ids.has(q.id)) {
+        throw new Error("Question IDs must be unique positive integers.");
+      }
+      ids.add(q.id);
+      if (!text(q.text) || !Array.isArray(q.options) || q.options.length < 2) {
+        throw new Error(`Question #${q.id} needs a prompt and at least two options.`);
+      }
+      const letters = new Set();
+      for (const option of q.options) {
+        if (!text(option?.letter) || !/^[A-K]$/.test(option.letter) || letters.has(option.letter) || !text(option.text)) {
+          throw new Error(`Question #${q.id} has an invalid or repeated option.`);
+        }
+        letters.add(option.letter);
+      }
+      if (!Array.isArray(q.correct) || q.correct.some((key) => !letters.has(key)) ||
+          new Set(q.correct).size !== q.correct.length ||
+          !(q.type === "single" ? q.correct.length === 1 : q.type === "multi" && q.correct.length > 1)) {
+        throw new Error(`Question #${q.id} has an invalid answer key.`);
+      }
+      if (q.image !== undefined || q.imageAlt !== undefined) {
+        const path = text(q.image) ? q.image.split("/") : [];
+        if (path.length !== 2 || path[0] !== "images" || !text(path[1]) || path[1].includes("\\") ||
+            path[1] === "." || path[1] === ".." || !text(q.imageAlt) || q.imageAlt.trim() === path[1]) {
+          throw new Error(`Question #${q.id} needs a local image and alternative text.`);
+        }
+      }
+    }
+    return questions;
+  }
+
   fetch("questions.json")
     .then((r) => r.json())
-    .then((data) => { BANK = data; refreshStartStats(); })
+    .then((data) => { BANK = validateBank(data); refreshStartStats(); })
     .catch((err) => {
       $("screen-start").innerHTML =
         `<div class="card"><h2>Could not load questions</h2><p class="muted">Serve this folder over HTTP (e.g. <span class="kbd">python3 -m http.server</span>) rather than opening the file directly.<br><br>${escapeHtml(err.message)}</p></div>`;

@@ -3,9 +3,9 @@ import unittest
 from pathlib import Path
 
 
-parse_questions = runpy.run_path(str(Path(__file__).resolve().parents[1] / "build-questions.py"))[
-    "parse_questions"
-]
+builder = runpy.run_path(str(Path(__file__).resolve().parents[1] / "build-questions.py"))
+parse_questions = builder["parse_questions"]
+validate_keys = builder["validate_keys"]
 
 
 class OptionKeyTest(unittest.TestCase):
@@ -15,6 +15,7 @@ class OptionKeyTest(unittest.TestCase):
             f"Question #1\nChoose two shapes.\n{options}\n{tail}\n"
             f"Explanation\nCorrect Answer:\n{answer}\n"
         )
+        validate_keys(rows)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["type"], "multi")
         self.assertEqual([opt["letter"] for opt in rows[0]["options"]], list("ABCDEFGHIJK"))
@@ -38,3 +39,20 @@ class OptionKeyTest(unittest.TestCase):
     def test_marker_before_a_joined_option_stays_with_j(self):
         row = self.parse("J) Square (Correct Answer)  K. Circle", "A")
         self.assertEqual(row["correct"], ["A", "J"])
+
+class BankValidationTest(unittest.TestCase):
+    def test_incomplete_or_ambiguous_keys_stop_regeneration(self):
+        for prompt, options, key in (
+            ("Pick one", "A) Circle\nB) Star", "C"),
+            ("Pick one", "A) Circle\nB) Star", ""),
+            ("Choose two", "A) Circle\nB) Star", "A"),
+            ("Pick one", "A) Circle\nA) Star", "A"),
+            ("Pick one", "A) Circle\nB)", "B"),
+        ):
+            text = f"Question #5\n{prompt}\n{options}\nExplanation\nCorrect Answer: {key}\n"
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "Question #5"):
+                validate_keys(parse_questions(text))
+
+    def test_empty_bank_is_not_a_valid_extraction(self):
+        with self.assertRaises(ValueError):
+            validate_keys(parse_questions("No questions on this page."))

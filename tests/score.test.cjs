@@ -730,3 +730,24 @@ test("the eleventh option works from the keyboard, survives resume and counts to
   assert.equal(resumed("rCorrect").textContent, 1);
   assert.equal(resumed("scorePct").textContent, "100%");
 });
+
+test("an invalid answer or missing illustration description does not displace a saved quiz", async () => {
+  const prior = JSON.stringify({ order: [11], mode: "exam", answers: { 11: ["B"] } });
+  for (const bank of [
+    [], [single, single], [{ ...single, id: -1 }],
+    [{ ...single, correct: [] }], [{ ...single, correct: ["A", "B"] }],
+    [{ ...single, type: "multi", correct: ["B", "B"] }],
+    [{ ...single, correct: ["K"] }], [{ ...single, options: [options[0], options[0]] }],
+    [{ ...single, image: "images/item.png" }],
+    [{ ...single, image: "images/item.png", imageAlt: "item.png" }],
+    [{ ...single, image: "images/../item.png", imageAlt: "A circle" }],
+    [{ ...single, image: "images/..", imageAlt: "A circle" }],
+    [{ ...single, image: "images/item.png", imageAlt: "  " }],
+  ]) {
+    const storage = new Map([["csa.session", prior]]);
+    const get = await boot(bank, storage);
+    assert.match(get("screen-start").innerHTML, /Could not load questions/);
+    assert.equal(storage.get("csa.session"), prior);
+    assert.equal(storage.has("csa.stats"), false);
+  }
+});

@@ -136,21 +136,41 @@ def parse_questions(txt):
     return questions
 
 
+def validate_keys(questions):
+    """Stop before replacing the bank when an extracted answer cannot be selected."""
+    if not questions:
+        raise ValueError("No questions extracted.")
+    for question in questions:
+        number = question["id"]
+        letters = [opt["letter"] for opt in question["options"]]
+        keys = question["correct"]
+        if not question["text"].strip() or len(letters) < 2:
+            raise ValueError(f"Question #{number} needs a prompt and at least two options.")
+        if len(set(letters)) != len(letters) or any(
+            not re.fullmatch(r"[A-K]", opt["letter"]) or not opt["text"].strip()
+            for opt in question["options"]
+        ):
+            raise ValueError(f"Question #{number} has an invalid or repeated option.")
+        if not keys or not set(keys).issubset(letters) or (
+            question["type"] == "multi" and len(keys) < 2
+        ):
+            raise ValueError(f"Question #{number} has an invalid answer key.")
+
+
 def main():
     text = subprocess.run(
         ["pdftotext", "csa.pdf", "-"], capture_output=True, text=True, check=True
     ).stdout
     questions = parse_questions(text)
+    validate_keys(questions)
     attach_illustrations(questions)
     with open("site/questions.json", "w", encoding="utf-8") as f:
         json.dump(questions, f, indent=2, ensure_ascii=False)
 
     # Stats
-    no_correct = [q["id"] for q in questions if not q["correct"]]
     print(f"total questions: {len(questions)}")
     print(f"single: {sum(1 for q in questions if q['type']=='single')}")
     print(f"multi:  {sum(1 for q in questions if q['type']=='multi')}")
-    print(f"missing correct: {no_correct}")
 
 
 if __name__ == "__main__":
