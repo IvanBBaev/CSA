@@ -43,7 +43,14 @@
     return `${m}:${String(s).padStart(2, "0")}`;
   };
   const sameSet = (a, b) =>
-    a.length === b.length && a.every((x) => b.includes(x));
+    a.length === b.length && new Set(a).size === a.length && a.every((x) => b.includes(x));
+
+  const PASS_MARK = 70;
+  // Keep the familiar whole percentages except where rounding up would show a pass.
+  function displayPercent(value) {
+    const rounded = Math.round(value);
+    return value < PASS_MARK && rounded === PASS_MARK ? Math.floor(value * 10) / 10 : rounded;
+  }
 
   // Trailing "(Choose two.)" style hint on multi-answer questions.
   const HINT_RE = /\s*\(\s*choose[^)]*\)\s*$/i;
@@ -173,7 +180,7 @@
     const plotW = W - padL - padR, plotH = H - padT - padB;
     const X = (i) => padL + (n === 1 ? plotW / 2 : (i / (n - 1)) * plotW);
     const Y = (p) => padT + (1 - Math.max(0, Math.min(100, p)) / 100) * plotH;
-    const band = (p) => (p >= 70 ? "ok" : p >= 55 ? "mid" : "low");
+    const band = (p) => (p >= PASS_MARK ? "ok" : p >= 55 ? "mid" : "low");
     const dateOf = (i) => (t[i] ? new Date(t[i]).toLocaleDateString() : `#${first + i + 1}`);
 
     // horizontal gridlines + y labels at 0 / 50 / 100
@@ -184,7 +191,7 @@
       .join("");
 
     // 70% pass reference line
-    const passLine = `<line class="chart-pass" x1="${padL}" y1="${Y(70).toFixed(1)}" x2="${W - padR}" y2="${Y(70).toFixed(1)}" />`;
+    const passLine = `<line class="chart-pass" x1="${padL}" y1="${Y(PASS_MARK).toFixed(1)}" x2="${W - padR}" y2="${Y(PASS_MARK).toFixed(1)}" />`;
 
     // score polyline + a dot per attempt
     const pts = data.map((p, i) => `${X(i).toFixed(1)},${Y(p).toFixed(1)}`).join(" ");
@@ -211,7 +218,7 @@
       }
     }
 
-    const avg = Math.round(data.reduce((a, p) => a + p, 0) / n);
+    const avg = displayPercent(data.reduce((a, p) => a + p, 0) / n);
     const xlabels =
       `<text class="chart-lbl" x="${padL}" y="${H - 5}" text-anchor="start">${dateOf(0)}</text>` +
       (n > 1 ? `<text class="chart-lbl" x="${W - padR}" y="${H - 5}" text-anchor="end">${dateOf(n - 1)}</text>` : "");
@@ -499,7 +506,8 @@
       else skip++;
     });
     const graded = correct + wrong;
-    const pct = graded ? Math.round((correct / graded) * 100) : 0;
+    const passed = graded > 0 && correct * 100 >= graded * PASS_MARK;
+    const pct = graded ? displayPercent((correct * 100) / graded) : 0;
 
     // persist stats
     const st = loadStats();
@@ -512,10 +520,10 @@
     saveStats(st);
     clearSession();
 
-    showResults({ correct, wrong, skip, pct });
+    showResults({ correct, wrong, skip, pct, passed });
   }
 
-  function showResults({ correct, wrong, skip, pct }) {
+  function showResults({ correct, wrong, skip, pct, passed }) {
     show("results");
     $("ring").style.setProperty("--p", pct);
     $("scorePct").textContent = pct + "%";
@@ -526,7 +534,7 @@
 
     // CSA passing score is 70%.
     let verdict, color;
-    if (pct >= 70) { verdict = "🎉 Pass-ready! Excellent work."; color = "var(--green)"; }
+    if (passed) { verdict = "🎉 Pass-ready! Excellent work."; color = "var(--green)"; }
     else if (pct >= 55) { verdict = "👍 Almost there — review the misses."; color = "var(--amber)"; }
     else { verdict = "📖 Keep studying — focus on weak areas."; color = "var(--red)"; }
     const v = $("verdict"); v.textContent = verdict; v.style.color = color;

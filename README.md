@@ -34,6 +34,14 @@ Either type can be toggled off on the start screen.
 Everything is client-side (vanilla HTML/CSS/JS + a static `questions.json`);
 there is no backend or build step.
 
+## Scoring
+
+The practice app uses a 70% pass mark on answered questions. Skipped questions are counted separately.
+The verdict uses the exact fraction. For example, 16 correct answers out of 23 stay below the pass mark,
+even though rounding to the nearest whole percentage would show 70%. Existing history is left intact.
+
+Run the offline scoring tests with `node --test --test-concurrency=1 tests/score.test.cjs`.
+
 ## Run
 
 The app fetches `questions.json`, so it must be served over HTTP (opening
