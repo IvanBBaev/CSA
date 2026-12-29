@@ -31,7 +31,7 @@ Either type can be toggled off on the start screen.
   with the attempt number, date when available, score and 70% target status.
   (resume an interrupted session). The overview saves your current position.
   Starting over asks before replacing a saved quiz, including flagged questions.
-- Keyboard shortcuts: `A–J` select · `→`/`Enter` next · `←` back · `Shift+F` flag.
+- Keyboard shortcuts: `A–K` select · `→`/`Enter` next · `←` back · `Shift+F` flag.
   Plain `F` flags a question only when there is no option F. Pressing Enter on
   a button activates that button. Shortcuts act once per key press.
 - Light/dark theme.
@@ -128,7 +128,7 @@ It checks each mapped question, image file and description before writing the ba
 Run `python3 -m unittest discover -s tests` for the synthetic illustration tests.
 
 The parser splits on `Question #N` headers, separates the question text from the
-lettered options (A–J), and reads the correct set from the `Correct Answer:`
+lettered options (A–K), and reads the correct set from the `Correct Answer:`
 block (unioned with any inline `(Correct Answer)` markers). It validates that
 options are contiguous, that the correct set is a subset of the options, and that
 "choose N" counts match.

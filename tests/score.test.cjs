@@ -714,3 +714,19 @@ test("restoring never overwrites a score written while the confirmation was open
   assert.equal(prompts, 1);
   assert.equal(storage.get(historyKey), recent);
 });
+
+test("the eleventh option works from the keyboard, survives resume and counts toward the grade", async () => {
+  const full = [..."ABCDEFGHIJK"].map((letter) => ({ letter, text: "Choice " + letter }));
+  const bank = [{ id: 11, type: "multi", text: "Pick two.", options: full, correct: ["A", "K"] }];
+  const storage = new Map();
+  const get = await boot(bank, storage);
+  get("startBtn").click();
+  assert.equal(get.press("k"), true);
+  assert.deepEqual(JSON.parse(storage.get("csa.session")).answers, { 11: ["K"] });
+  const resumed = await boot(bank, storage);
+  resumed("resumeBtn").click();
+  assert.equal(resumed.press("A"), true);
+  resumed("finishBtn").click();
+  assert.equal(resumed("rCorrect").textContent, 1);
+  assert.equal(resumed("scorePct").textContent, "100%");
+});

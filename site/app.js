@@ -1046,7 +1046,7 @@
     }
     const q = curQ();
     const k = e.key.toUpperCase();
-    const option = /^[A-J]$/.test(k) && q.options.some((o) => o.letter === k);
+    const option = /^[A-K]$/.test(k) && q.options.some((o) => o.letter === k);
     let action;
     if (k === "F" && (e.shiftKey || !option)) action = () => $("flagBtn").click();
     else if (option) action = () => selectOption(q, k);
