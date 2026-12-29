@@ -76,6 +76,10 @@ async function boot(bank, storage) {
   };
   let now = 0;
   get.advance = (ms) => { now += ms; };
+  get.setHidden = (hidden) => {
+    document.hidden = hidden;
+    document.onvisibilitychange();
+  };
   app.runInNewContext({
     performance: { now: () => now },
     crypto: { getRandomValues(pair) { pair[0] = ++attemptSequence; return pair; } },
@@ -580,7 +584,7 @@ test("an older tab can finish without overwriting or deleting newer saved answer
   for (let i = 0; i < 5; i++) first.tick();
   assert.equal(first("sessionNotice").hidden, false);
   first("qOptions").children[0].click();
-  first.onbeforeunload();
+  first.onpagehide({ persisted: false });
   assert.equal(storage.get("csa.session"), newer);
   first("finishBtn").click();
   assert.equal(first("rWrong").textContent, 1);
@@ -612,14 +616,14 @@ test("finishing in another tab prevents resurrection on home, unload or a later 
   for (let i = 0; i < 5; i++) first.tick();
   first("homeBrand").click();
   first.tick();
-  first.onbeforeunload();
+  first.onpagehide({ persisted: false });
   assert.equal(storage.has("csa.session"), false);
   second("newBtn").click();
   second("startBtn").click();
   const next = storage.get("csa.session");
   first.onstorage({ key: "csa.session" });
   assert.equal(first("resumeRow").classList.contains("hidden"), false);
-  first.onbeforeunload();
+  first.onpagehide({ persisted: false });
   assert.equal(storage.get("csa.session"), next);
 });
 
@@ -1480,4 +1484,58 @@ test("a slow quiz import cannot replace an attempt started while the file is ope
   await reading;
   assert.equal(storage.get("csa.session"), latest);
   assert.match(get("quizImportStatus").textContent, /changed/);
+});
+
+test("history navigation pauses a quiz while switching tabs only saves a checkpoint", async () => {
+  const storage = new Map();
+  const get = await boot([single], storage);
+  const page = get;
+  get("startBtn").click();
+  get("qOptions").children[1].click();
+  const key = "csa.session";
+  get.advance(1750);
+  get.setHidden(true);
+  const background = JSON.parse(storage.get(key));
+  assert.equal(background.elapsed, 1);
+  assert.equal(background.fractionMs, 750);
+  get.advance(4900);
+  get.setHidden(false);
+  assert.equal(get("screen-quiz").classList.contains("hidden"), false);
+  page.onpagehide({ persisted: true });
+  const frozen = JSON.parse(storage.get(key));
+  assert.equal(frozen.elapsed, 6);
+  assert.equal(frozen.fractionMs, 650);
+  assert.deepEqual(frozen.answers, background.answers);
+  get.tick(120000);
+  page.onpageshow({ persisted: true });
+  assert.equal(get("screen-paused").classList.contains("hidden"), false);
+  assert.equal(get.focused(), get("pausedTitle"));
+  assert.equal(get("pausedConflict").hidden, true);
+  assert.deepEqual(JSON.parse(storage.get(key)), frozen);
+  get("continueBtn").click();
+  get.tick(350);
+  assert.equal(get("timer").textContent, "0:07");
+  assert.deepEqual(frozen.answers, { 11: ["B"] });
+  get.advance(123);
+  page.onpagehide({ persisted: false });
+  assert.equal(JSON.parse(storage.get(key)).fractionMs, 123);
+});
+
+test("restoring from history checks newer saved progress even without a storage event", async () => {
+  const storage = new Map();
+  const get = await boot([single], storage);
+  const page = get;
+  get("startBtn").click();
+  get("qOptions").children[1].click();
+  const key = "csa.session";
+  page.onpagehide({ persisted: true });
+  const newer = JSON.stringify({ ...JSON.parse(storage.get(key)), attemptId: "330-4" });
+  storage.set(key, newer);
+  page.onpageshow({ persisted: true });
+  assert.equal(get("pausedConflict").hidden, false);
+  get("continueBtn").click();
+  get.tick(7000);
+  get.setHidden(true);
+  assert.equal(get("sessionNotice").hidden, false);
+  assert.equal(storage.get(key), newer);
 });

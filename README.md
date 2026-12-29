@@ -98,7 +98,10 @@ quiz** returns to the same answers and flags without changing the order.
 your attempt, leaving it requires confirmation.
 
 Time runs while the quiz is open, including when a browser delays timer
-updates in another tab. Returning home stops the clock. Resuming carries
+updates in another tab. Switching tabs saves your progress. If you navigate
+away and the browser restores the page from its Back or Forward history,
+the quiz stays paused until you continue. Time on the other page is excluded.
+Returning home stops the clock. Resuming carries
 over partial seconds, so opening the same attempt again never rounds each
 visit down to zero. A new attempt starts at zero.
 

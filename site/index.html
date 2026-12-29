@@ -111,6 +111,9 @@
     <section id="screen-paused" class="card hidden" aria-labelledby="pausedTitle">
       <h2 id="pausedTitle" tabindex="-1" aria-describedby="pausedInfo">Quiz paused</h2>
       <p id="pausedInfo"></p>
+      <p id="pausedConflict" role="status" hidden>
+        Another tab changed the saved quiz. Download this attempt before leaving to keep a copy.
+      </p>
       <div class="row-actions">
         <button type="button" class="btn-primary" id="continueBtn">Continue quiz</button>
         <button type="button" class="btn-ghost" id="quizExport">Download quiz</button>
