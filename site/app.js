@@ -2355,6 +2355,12 @@
           !(q.type === "single" ? q.correct.length === 1 : q.type === "multi" && q.correct.length > 1)) {
         throw new Error(`Question #${q.id} has an invalid answer key.`);
       }
+      const keyedLabels = new Set(q.options
+        .filter((option) => q.correct.includes(option.letter))
+        .map((option) => option.text.trim()));
+      if (q.options.some((option) => !q.correct.includes(option.letter) && keyedLabels.has(option.text.trim()))) {
+        throw new Error(`Question #${q.id} marks identical choices differently.`);
+      }
       const required = selectionCount(q.text);
       if ((required !== null && q.correct.length !== required) ||
           q.options.some((option, i) => option.letter !== String.fromCharCode(65 + i))) {

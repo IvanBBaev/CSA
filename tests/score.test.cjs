@@ -3137,3 +3137,15 @@ test("duplicate removal keeps distinct diagrams under the same question", async 
   get("startBtn").click();
   assert.deepEqual(JSON.parse(storage.get("csa.session")).order, [12, 14, 15]);
 });
+
+test("identical option labels cannot be graded differently, but case can be significant", async () => {
+  for (const [label, invalid] of [[" Task ", true], ["task", false]]) {
+    const row = {
+      id: 72, type: "single", text: "Which identifier?", correct: ["B"],
+      options: [{ letter: "A", text: label }, { letter: "B", text: "Task" }],
+    };
+    const get = await boot([row], new Map());
+    if (invalid) assert.match(get("bankStatus").textContent, /#72 marks identical choices/);
+    assert.equal(get("bankLoading").classList.contains("hidden"), !invalid);
+  }
+});

@@ -171,6 +171,9 @@ def validate_keys(questions):
         if (not isinstance(keys, list) or not keys or any(key not in letters for key in keys)
                 or len(set(keys)) != len(keys)):
             raise ValueError(f"Question #{number} has an invalid answer key.")
+        keyed_labels = {o["text"].strip() for o in options if o["letter"] in keys}
+        if any(o["letter"] not in keys and o["text"].strip() in keyed_labels for o in options):
+            raise ValueError(f"Question #{number} marks identical choices differently.")
         required = expected_count(stem, number)
         if required is not None and len(keys) != required:
             raise ValueError(f"Question #{number} has an inconsistent selection count.")

@@ -10,6 +10,18 @@ parse_questions = builder["parse_questions"]
 validate_keys = builder["validate_keys"]
 
 
+class ChoiceLabelsTest(unittest.TestCase):
+    def test_equal_display_text_must_agree_on_correctness(self):
+        row = {
+            "id": 72, "text": "Which identifier?", "type": "single", "correct": ["B"],
+            "options": [{"letter": "A", "text": " Task "}, {"letter": "B", "text": "Task"}],
+        }
+        with self.assertRaisesRegex(ValueError, "Question #72 marks identical choices"):
+            validate_keys([row])
+        row["options"][0]["text"] = "task"
+        validate_keys([row])
+
+
 class OptionKeyTest(unittest.TestCase):
     def parse(self, tail, answer):
         options = "\n".join(f"{letter}) Item {letter}" for letter in "ABCDEFGHI")
