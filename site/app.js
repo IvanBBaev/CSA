@@ -151,7 +151,7 @@
     $("statBest").textContent = st.best != null ? st.best + "%" : "–";
     $("statWorst").textContent = st.worst != null ? st.worst + "%" : "–";
     $("statAttempts").textContent = st.attempts || 0;
-    renderHistory(st.history, st.histAt);
+    renderHistory(st.history, st.histAt, st.attempts);
     const sess = peekSession();
     if (sess) {
       const answered = Object.keys(sess.answers || {}).length;
@@ -168,20 +168,36 @@
   // reference and a linear-regression trend line so the evolution of the success
   // rate is visible at a glance. `times` (optional) holds the finish timestamp of
   // each attempt so the x-axis can show real dates instead of attempt numbers.
-  function renderHistory(history, times) {
+  function renderHistory(history, times, attempts) {
     const box = $("statHistory");
-    if (!history || !history.length) { box.innerHTML = ""; box.classList.add("hidden"); return; }
-    const data = history.slice(-30);
-    const t = (times || []).slice(-30);
+    const data = Array.isArray(history) ? history.slice(-30) : [];
     const n = data.length;
-    const first = history.length - n; // count of older attempts not shown
+    if (!n || !data.every((p) => Number.isFinite(p) && p >= 0 && p <= 100)) {
+      box.innerHTML = "";
+      box.classList.add("hidden");
+      return;
+    }
+    const open = $("scoreRows")?.open;
+    const first = Math.max(history.length, Number.isSafeInteger(attempts) ? attempts : 0) - n;
+    // Older versions saved scores before they started saving dates. Align the latest pair.
+    const t = Array.isArray(times) ? times.slice(-n) : [];
+    const dates = data.map((_, i) => {
+      const ms = t[i - n + t.length];
+      return Number.isSafeInteger(ms) && Number.isFinite(new Date(ms).getTime())
+        ? new Date(ms).toLocaleDateString()
+        : null;
+    });
 
     const W = 340, H = 120, padL = 28, padR = 10, padT = 10, padB = 18;
     const plotW = W - padL - padR, plotH = H - padT - padB;
     const X = (i) => padL + (n === 1 ? plotW / 2 : (i / (n - 1)) * plotW);
     const Y = (p) => padT + (1 - Math.max(0, Math.min(100, p)) / 100) * plotH;
     const band = (p) => (p >= PASS_MARK ? "ok" : p >= 55 ? "mid" : "low");
-    const dateOf = (i) => (t[i] ? new Date(t[i]).toLocaleDateString() : `#${first + i + 1}`);
+    const dateOf = (i) => dates[i] ?? `#${first + i + 1}`;
+    const rows = data.map((pct, i) =>
+      `<tr><th scope="row">${first + i + 1}</th><td>${dates[i] ?? "Not recorded"}</td>` +
+      `<td>${pct}%</td><td>${pct >= PASS_MARK ? "Met" : "Below"}</td></tr>`
+    ).join("");
 
     // horizontal gridlines + y labels at 0 / 50 / 100
     const grid = [0, 50, 100]
@@ -227,7 +243,12 @@
       `<div class="history-head"><span>Score over time</span><span>avg ${avg}%${dir ? " · " + dir : ""}</span></div>` +
       `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Score per attempt over time">` +
       grid + passLine + trend + line + dots + xlabels +
-      `</svg>`;
+      `</svg>` +
+      `<details id="scoreRows"${open ? " open" : ""}><summary>View scores as a table</summary>` +
+      `<table><caption>Recent scores, oldest first</caption>` +
+      `<thead><tr><th scope="col">Attempt</th><th scope="col">Date</th>` +
+      `<th scope="col">Score</th><th scope="col">${PASS_MARK}% target</th></tr></thead>` +
+      `<tbody>${rows}</tbody></table></details>`;
     box.classList.remove("hidden");
   }
 

@@ -146,3 +146,48 @@ test("missed image questions have a full-size link with an accessible name", asy
   assert.match(link["aria-label"], /question 11 .*new tab/);
   assert.ok(!skipped.children[1].children.some((child) => child.classList.contains("qimage")));
 });
+
+async function historyView(stats) {
+  const storage = new Map([["csa.stats", JSON.stringify(stats)]]);
+  const get = await boot([single], storage);
+  assert.equal(storage.get("csa.stats"), JSON.stringify(stats));
+  return get;
+}
+
+test("the accessible table and chart share the latest 30 scores and lifetime attempt numbers", async () => {
+  const history = [...Array(28).fill(60), 69.5, 70];
+  const stamp = Date.UTC(2026, 8, 3, 12);
+  const get = await historyView({ attempts: 43, history, histAt: [stamp] });
+  const html = get("statHistory").innerHTML;
+  assert.match(html, /<summary>View scores as a table<\/summary>/);
+  assert.match(html, /<caption>Recent scores, oldest first<\/caption>/);
+  assert.equal((html.match(/<th scope="col">/g) || []).length, 4);
+  assert.equal((html.match(/<th scope="row">/g) || []).length, 30);
+  assert.equal((html.match(/<circle /g) || []).length, 30);
+  assert.match(html, /<title>Attempt 14 · #14: 60%/);
+  assert.ok(html.includes('<th scope="row">42</th><td>Not recorded</td><td>69.5%</td><td>Below</td>'));
+  const date = new Date(stamp).toLocaleDateString();
+  assert.ok(html.includes('<th scope="row">43</th><td>' + date + '</td><td>70%</td><td>Met</td>'));
+  assert.ok(html.includes("Attempt 43 · " + date + ": 70%"));
+  get("scoreRows").open = true;
+  get("dedupe").onchange();
+  assert.ok(get("statHistory").innerHTML.includes('<details id="scoreRows" open>'));
+});
+
+test("older histories handle missing dates, zero scores and a longer retained window", async () => {
+  const get = await historyView({ history: [25, ...Array(30).fill(0)], histAt: [null, 9e15] });
+  const html = get("statHistory").innerHTML;
+  assert.doesNotMatch(html, /25%|Invalid Date/);
+  assert.equal((html.match(/<td>Not recorded<\/td>/g) || []).length, 30);
+  assert.match(html, /<th scope="row">2<\/th>/);
+  assert.match(html, /<th scope="row">31<\/th>/);
+  assert.match(html, /<td>0%<\/td>/);
+});
+
+test("no history or malformed scores leave both history views empty", async () => {
+  for (const history of [[], null, {}, [101], [-1], [70, "60"], ["<b>70</b>"]]) {
+    const get = await historyView({ history });
+    assert.equal(get("statHistory").innerHTML, "");
+    assert.equal(get("statHistory").classList.contains("hidden"), true);
+  }
+});

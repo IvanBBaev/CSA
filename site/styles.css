@@ -98,6 +98,15 @@ a { color: var(--blue); }
 
 /* Recent-scores mini bar chart on the start screen. */
 .history { margin: 0 0 22px; }
+#scoreRows { margin-top: 10px; }
+#scoreRows summary { cursor: pointer; color: var(--accent); padding: 6px 0; }
+#scoreRows summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+#scoreRows table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#scoreRows caption { padding: .5rem 0; text-align: left; }
+#scoreRows th, #scoreRows td {
+  padding: .5rem .25rem; border-bottom: 1px solid var(--border);
+  text-align: left; overflow-wrap: anywhere;
+}
 .history-head {
   display: flex; justify-content: space-between;
   font-size: 12px; color: var(--text-dim);
