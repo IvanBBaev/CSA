@@ -28,9 +28,13 @@ function element() {
       classes.clear();
       for (const token of value.split(" ")) classes.add(token);
     },
-    set innerHTML(value) { this.html = value; this.children = []; },
+    set innerHTML(value) {
+      this.html = value;
+      for (const child of this.children) child.parentNode = null;
+      this.children = [];
+    },
     get innerHTML() { return this.html ?? ""; },
-    appendChild(value) { this.children.push(value); },
+    appendChild(value) { this.children.push(value); value.parentNode = this; },
     addEventListener(name, callback) { this["on" + name] = callback; },
     setAttribute(name, value) { this[name] = value; },
     scrollIntoView() {},
@@ -104,4 +108,23 @@ test("duplicate selections in a restored multiple answer cannot push a score to 
   get("finishBtn").click();
   assert.equal(get("scorePct").textContent, "60%");
   assert.equal(get("rCorrect").textContent, 6);
+});
+
+test("images expose their description, survive a late error, and clear on a text question", async () => {
+  const first = { ...single, image: "images/one diagram.png", imageAlt: "A circle above a square." };
+  const second = { ...single, id: 12, image: "images/two.png", imageAlt: "Two nested squares." };
+  const get = await boot([first, second, { ...single, id: 13 }], new Map());
+  get("startBtn").click();
+  const figure = get("qImage");
+  const [image] = figure.children;
+  assert.equal(image.src, "images/one%20diagram.png");
+  assert.equal(image.alt, first.imageAlt);
+  get("nextBtn").click();
+  image.onerror();
+  assert.equal(figure.children[0].alt, second.imageAlt);
+  figure.children[0].onerror();
+  assert.equal(figure.textContent, "Image unavailable. " + second.imageAlt);
+  get("nextBtn").click();
+  assert.ok(figure.classList.contains("hidden"));
+  assert.equal(figure.children.length, 0);
 });

@@ -3459,7 +3459,8 @@
     "correct": [
       "C"
     ],
-    "image": "images/connect-chat-banner.png"
+    "image": "images/connect-chat-banner.png",
+    "imageAlt": "The banner highlights two overlapping speech bubbles between the search and help icons."
   },
   {
     "id": 123,
@@ -4291,7 +4292,8 @@
     "correct": [
       "B"
     ],
-    "image": "images/form-context-menu.png"
+    "image": "images/form-context-menu.png",
+    "imageAlt": "The menu beside Catalog Task lists Save, Configure, Export, View, Show XML, History and Reload form, among other actions."
   },
   {
     "id": 149,
@@ -6948,7 +6950,8 @@
     "correct": [
       "C"
     ],
-    "image": "images/reference-preview-icon.png"
+    "image": "images/reference-preview-icon.png",
+    "imageAlt": "The Incident form highlights a circled i to the right of the Caller field, after the search and related-record icons."
   },
   {
     "id": 242,
@@ -8208,7 +8211,8 @@
     "correct": [
       "A"
     ],
-    "image": "images/filter-breadcrumb.png"
+    "image": "images/filter-breadcrumb.png",
+    "imageAlt": "The Tasks filter reads All > Assignment group = Network .or. Assignment group = Hardware."
   },
   {
     "id": 286,
@@ -8470,7 +8474,8 @@
       "A",
       "B"
     ],
-    "image": "images/catalog-order-laptop.png"
+    "image": "images/catalog-order-laptop.png",
+    "imageAlt": "The Developer Laptop catalog item shows a MacBook Pro, quantity 1 and delivery in five days. Order Now is highlighted above Add to Cart."
   },
   {
     "id": 295,
@@ -8631,7 +8636,8 @@
     "correct": [
       "B"
     ],
-    "image": "images/update-set-batch.jpg"
+    "image": "images/update-set-batch.jpg",
+    "imageAlt": "Update Set 1 branches to 1.1 and 1.2. The children of 1.1 are 1.1.1, 1.1.2 and 1.1.3. Under 1.1.3 are 1.1.3.1 and 1.1.3.2. The children of 1.2 are 1.2.1 and 1.2.2."
   },
   {
     "id": 301,

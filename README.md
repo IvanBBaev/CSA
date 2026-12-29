@@ -61,6 +61,8 @@ site/
   styles.css        styling (dark/light)
   app.js            quiz engine
   questions.json    408 parsed questions (generated)
+  images/           illustrations used by the questions
+question_images.py  image filenames and alternative text by question number
 build-questions.py  rebuilds questions.json from csa.pdf
 csa.pdf             source question dump
 ```
@@ -72,6 +74,10 @@ Requires `poppler` (`brew install poppler`) for `pdftotext`.
 ```bash
 python3 build-questions.py      # -> site/questions.json
 ```
+
+The builder adds the illustrations and their alternative text after parsing the PDF.
+It checks each mapped question, image file and description before writing the bank.
+Run `python3 -m unittest discover -s tests` for the synthetic illustration tests.
 
 The parser splits on `Question #N` headers, separates the question text from the
 lettered options (A–J), and reads the correct set from the `Correct Answer:`

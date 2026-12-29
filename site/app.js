@@ -342,10 +342,18 @@
   // Optional illustration attached to a question (ServiceNow UI screenshot).
   function renderImage(q) {
     const fig = $("qImage");
-    if (!q.image) { fig.innerHTML = ""; fig.classList.add("hidden"); return; }
-    const src = q.image.split("/").map(encodeURIComponent).join("/");
-    fig.innerHTML = `<img src="${src}" alt="Illustration for question #${q.id}" loading="lazy" />`;
-    fig.classList.remove("hidden");
+    fig.innerHTML = "";
+    fig.classList.toggle("hidden", !q.image);
+    if (!q.image) return;
+    const image = el("img");
+    image.alt = q.imageAlt;
+    image.loading = "lazy";
+    image.onerror = () => {
+      if (image.parentNode !== fig) return;
+      fig.textContent = "Image unavailable. " + q.imageAlt;
+    };
+    image.src = q.image.split("/").map(encodeURIComponent).join("/");
+    fig.appendChild(image);
   }
 
   function renderOptions(q) {

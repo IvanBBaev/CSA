@@ -9,6 +9,8 @@ import json
 import re
 import subprocess
 
+from question_images import attach_illustrations
+
 # Extract plain text (no -layout: cleaner line flow for prose)
 txt = subprocess.run(
     ["pdftotext", "csa.pdf", "-"], capture_output=True, text=True
@@ -140,7 +142,8 @@ for n in sorted(segments):
 # Drop malformed entries with no options at all (TOC artefacts / info rows)
 questions = [q for q in questions if q["options"]]
 
-with open("site/questions.json", "w") as f:
+attach_illustrations(questions)
+with open("site/questions.json", "w", encoding="utf-8") as f:
     json.dump(questions, f, indent=2, ensure_ascii=False)
 
 # Stats
