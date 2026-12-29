@@ -61,7 +61,8 @@ async function boot(bank, storage) {
     document, localStorage, window: { addEventListener() {}, scrollTo() {} },
     fetch: async () => ({ json: async () => bank }),
     confirm: (message) => get.confirm?.(message) ?? true,
-    setInterval: () => 1, clearInterval() {},
+    setInterval(callback) { get.tick = callback; return 1; }, clearInterval() {},
+    setTimeout: () => 1, clearTimeout() {},
   });
   await new Promise(setImmediate);
   return get;
@@ -397,4 +398,44 @@ test("a shuffled restore grades the original letters once, even with repeated Fi
   assert.equal(JSON.parse(storage.get(historyKey)).attempts, 1);
   assert.deepEqual(JSON.parse(storage.get(historyKey)).history, [50]);
   assert.equal(storage.has("csa.session"), false);
+});
+
+test("an invalid selection or a cancelled start keeps the saved quiz intact", async () => {
+  const saved = JSON.stringify({ mode: "exam", order: [11], answers: { 11: ["B"] } });
+  const storage = new Map([["csa.session", saved]]);
+  const get = await boot([single], storage);
+  let prompts = 0;
+  get.confirm = () => { prompts++; return false; };
+  get("incSingle").checked = false;
+  get("startBtn").click();
+  assert.equal(get("toast").textContent, "Select at least one question type");
+  assert.equal(prompts, 0);
+  assert.equal(storage.get("csa.session"), saved);
+  get("incSingle").checked = true;
+  get("startBtn").click();
+  assert.equal(prompts, 1);
+  assert.equal(storage.get("csa.session"), saved);
+  get.confirm = () => true;
+  get("startBtn").click();
+  assert.deepEqual(JSON.parse(storage.get("csa.session")).answers, {});
+});
+
+test("overview and home preserve position, flags and elapsed time before the first answer", async () => {
+  const bank = [single, { ...single, id: 12 }];
+  const storage = new Map();
+  const get = await boot(bank, storage);
+  get("startBtn").click();
+  get("gridToggle").click();
+  get("grid").children[1].click();
+  assert.equal(JSON.parse(storage.get("csa.session")).idx, 1);
+  get("flagBtn").click();
+  get.tick();
+  get.tick();
+  get("homeBrand").click();
+  const resumed = await boot(bank, storage);
+  resumed("resumeBtn").click();
+  assert.equal(resumed("progLabel").textContent, "Question 2 of 2");
+  assert.equal(resumed("flagBtn")["aria-pressed"], "true");
+  assert.equal(resumed("timer").textContent, "0:02");
+  assert.deepEqual(JSON.parse(storage.get("csa.session")).answers, {});
 });

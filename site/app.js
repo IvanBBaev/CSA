@@ -440,6 +440,8 @@
     } else {
       const built = buildOrder();
       if (!built) return;
+      const previous = peekSession();
+      if (previous && !confirm("Replace your saved quiz and start over?")) return;
       S = {
         mode: settings.mode, order: built.order, answers: {},
         flagged: new Set(), idx: 0, elapsed: 0, shuffleMap: built.shuffleMap,
@@ -660,7 +662,7 @@
       if (S.answers[id]) c.classList.add("answered");
       if (S.flagged.has(id)) c.classList.add("flagged");
       if (i === S.idx) c.classList.add("current");
-      c.onclick = () => { S.idx = i; renderQuestion(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+      c.onclick = () => go(i - S.idx);
       g.appendChild(c);
     });
   }
@@ -858,7 +860,7 @@
     show("quiz"); startTimer(); renderQuestion(); saveSession();
   };
   $("reviewBtn").onclick = () => $("reviewList").scrollIntoView({ behavior: "smooth" });
-  $("newBtn").onclick = () => { clearSession(); refreshStartStats(); show("start"); };
+  $("newBtn").onclick = () => { S = null; refreshStartStats(); show("start"); };
 
   // Keep the top question count in sync with the type + dedupe filters.
   ["dedupe", "incSingle", "incMulti"].forEach((id) =>
@@ -866,14 +868,17 @@
   );
 
   // ---------- start buttons ----------
-  $("startBtn").onclick = () => { clearSession(); startSession(null); };
+  $("startBtn").onclick = () => startSession(null);
   $("resumeBtn").onclick = () => {
     const sess = peekSession();
     if (sess) startSession(sess);
   };
   $("homeBrand").onclick = () => {
-    if (S && !S.finished && Object.keys(S.answers).length) saveSession();
-    stopTimer(); refreshStartStats(); show("start");
+    saveSession();
+    stopTimer();
+    S = null;
+    refreshStartStats();
+    show("start");
   };
 
   // ---------- keyboard ----------

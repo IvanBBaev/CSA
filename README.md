@@ -29,7 +29,8 @@ Either type can be toggled off on the start screen.
 - Progress, best score and attempt count persisted in `localStorage`
 - **View scores as a table** below the chart lists up to 30 recent results in order,
   with the attempt number, date when available, score and 70% target status.
-  (resume an interrupted session).
+  (resume an interrupted session). The overview saves your current position.
+  Starting over asks before replacing a saved quiz, including flagged questions.
 - Keyboard shortcuts: `A–J` select · `→`/`Enter` next · `←` back · `F` flag.
 - Light/dark theme.
 
