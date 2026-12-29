@@ -3045,3 +3045,38 @@ test("no stale choice or check button can reveal an empty, paused or graded answ
   assert.equal(storage.get(key), locked);
   assert.deepEqual(JSON.parse(locked).revealed, [42]);
 });
+
+test("Resume shows the selected attempt and checks its identity before opening or copying it", async () => {
+  for (const id of ["resumeBtn", "resumeCopyBtn"]) {
+    const storage = new Map();
+    const { get } = await pausedQuizFile(storage);
+    const key = "csa.session";
+    const original = JSON.parse(storage.get(key));
+    assert.equal(get("resumeDetails").hidden, false);
+    assert.match(get("resumeDetails").textContent, /Question 1 of \d+/);
+    const replacement = JSON.stringify({
+      ...original, mode: "exam", elapsed: 125,
+      attemptId: original.attemptId === "1-2" ? "3-4" : "1-2",
+    });
+    storage.set(key, replacement);
+    get(id).click();
+    assert.equal(get("screen-start").classList.contains("hidden"), false);
+    assert.equal(get("replaceNotice").hidden, false);
+    assert.equal(get("resumeDetails").textContent, "Exam · Question 1 of " + original.order.length + " · Time 2:05");
+    assert.equal(storage.get(key), replacement);
+    get(id).click();
+    assert.equal(get(id === "resumeBtn" ? "screen-quiz" : "screen-paused").classList.contains("hidden"), false);
+    assert.equal(get("replaceNotice").hidden, true);
+  }
+});
+
+test("a removed attempt leaves no stale time or question details", async () => {
+  const storage = new Map();
+  const { get } = await pausedQuizFile(storage);
+  storage.delete("csa.session");
+  get("resumeBtn").click();
+  assert.equal(get("resumeDetails").hidden, true);
+  assert.equal(get("resumeDetails").textContent, "");
+  assert.equal(get("resumeRow").classList.contains("hidden"), true);
+  assert.equal(storage.has("csa.session"), false);
+});

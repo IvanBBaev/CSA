@@ -22,7 +22,7 @@
 
   <main class="wrap">
     <p id="replaceNotice" role="status" hidden>
-      Another tab changed the quiz while you were confirming. Review the saved attempt before starting over.
+      The saved quiz changed in another tab. Review the current attempt before continuing.
     </p>
     <p id="storageNotice" role="status" hidden>
       Browser storage is limited. Some changes stay in this tab only.
@@ -161,9 +161,10 @@
       </div>
 
       <button type="button" class="btn-primary" id="startBtn">Start ▶</button>
+      <p id="resumeDetails" hidden></p>
       <div id="resumeRow" class="row-actions hidden">
-        <button type="button" class="btn-ghost" id="resumeBtn" style="flex:1">↩ Resume previous session</button>
-        <button type="button" class="btn-ghost" id="resumeCopyBtn" style="flex:1">Open saved quiz as a copy</button>
+        <button type="button" class="btn-ghost" id="resumeBtn" aria-describedby="resumeDetails" style="flex:1">↩ Resume previous session</button>
+        <button type="button" class="btn-ghost" id="resumeCopyBtn" aria-describedby="resumeDetails" style="flex:1">Open saved quiz as a copy</button>
       </div>
       <button type="button" class="btn-ghost" id="discardQuizBtn" hidden>Discard saved quiz</button>
       <p class="kbd-hint">Shortcuts in quiz: <span id="letterHint"><span class="kbd">A–K</span> select · </span><span class="kbd">→</span>/<span class="kbd">Enter</span> next (focus Finish on the last question) · <span class="kbd">←</span> back<span id="flagHint"> · <span class="kbd">Shift+F</span> flag</span></p>

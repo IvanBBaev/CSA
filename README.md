@@ -151,6 +151,10 @@ be opened, choose **Remove unusable saved quiz**. Starting over also asks
 before replacing an unreadable quiz. If the quiz is saved only in this tab,
 resolve the storage warning first.
 
+Resume shows the saved mode, question position and elapsed time. If another
+tab replaces the attempt before you open it, review the updated details
+and choose Resume or Open saved quiz as a copy again.
+
 Use **Open saved quiz as a copy** beside Resume to try a different answer
 without changing the original attempt. The copy opens paused, with the
 same order, flags and elapsed time. Updates to questions affect only the

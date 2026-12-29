@@ -888,6 +888,13 @@
     showPastTopics(st);
     listedQuiz = readSaved(LS.session);
     const sess = peekSession(listedQuiz);
+    const details = $("resumeDetails");
+    details.hidden = !sess;
+    details.textContent = sess
+      ? [sess.mode === "exam" ? "Exam" : "Practice",
+        "Question " + ((sess.idx ?? 0) + 1) + " of " + sess.order.length,
+        "Time " + fmtTime(sess.elapsed ?? 0)].join(" · ")
+      : "";
     const discard = $("discardQuizBtn");
     discard.hidden = listedQuiz === null || temporary.has(LS.session);
     discard.textContent = sess ? "Discard saved quiz" : "Remove unusable saved quiz";
@@ -2116,6 +2123,13 @@
   function resumeQuiz(copyOnly) {
     if (S || $("screen-start").classList.contains("hidden")) return;
     const raw = readSaved(LS.session);
+    // A storage event may still be queued. Follow edits to the same
+    // attempt, but never start a replacement from the old Resume row.
+    const shown = storedAttempt(listedQuiz, "attemptId");
+    if (listedQuiz !== null && raw !== listedQuiz && (!shown || shown !== storedAttempt(raw, "attemptId"))) {
+      $("replaceNotice").hidden = false;
+      return refreshStartStats();
+    }
     const sess = peekSession(raw);
     if (!sess) return refreshStartStats();
     if (sess.updated.length || sess.removed) {
