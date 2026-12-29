@@ -922,6 +922,11 @@
     list.innerHTML = "";
     const wrongs = S.order.filter((id) => gradeOne(qById(id)) === "wrong");
     const skips = S.order.filter((id) => gradeOne(qById(id)) === "skip");
+    const flagged = S.order.filter((id) => S.flagged.has(id));
+    const retry = $("retryFlaggedBtn");
+    retry.classList.toggle("hidden", !flagged.length);
+    retry.disabled = !flagged.length;
+    retry.textContent = `Retry flagged questions (${flagged.length})`;
 
     if (wrongs.length) {
       const card = el("div", "card");
@@ -940,11 +945,20 @@
       card.innerHTML = "<div class='section-title'>Perfect — every graded question correct! 🏆</div>";
       list.appendChild(card);
     }
+    // Missed and skipped flags already appear in the sections above.
+    const correctFlags = flagged.filter((id) => gradeOne(qById(id)) === "correct");
+    if (correctFlags.length) {
+      const card = el("div", "card");
+      card.appendChild(el("div", "section-title", `Flagged and correct (${correctFlags.length})`));
+      correctFlags.forEach((id) => card.appendChild(reviewItem(qById(id))));
+      list.appendChild(card);
+    }
   }
 
   function reviewItem(q) {
     const wrap = el("div", "review-item");
-    wrap.appendChild(el("div", "review-q", `#${q.id} · ${escapeHtml(displayText(q))}`));
+    const flag = S.flagged.has(q.id) ? "⚑ Flagged · " : "";
+    wrap.appendChild(el("div", "review-q", `${flag}#${q.id} · ${escapeHtml(displayText(q))}`));
     if (q.image) {
       const figure = el("figure", "qimage");
       renderImage(q, figure, true);
@@ -959,7 +973,8 @@
       const yourTxt = sel
         .map((l) => `${l}) ${escapeHtml((q.options.find((o) => o.letter === l) || {}).text || "")}`)
         .join("  ·  ");
-      wrap.appendChild(el("div", "review-line", `<span class="tag-no">Your answer:</span> ${yourTxt}`));
+      const tag = gradeOne(q) === "correct" ? "tag-ok" : "tag-no";
+      wrap.appendChild(el("div", "review-line", `<span class="${tag}">Your answer:</span> ${yourTxt}`));
     } else {
       wrap.appendChild(el("div", "review-line muted", "Not answered"));
     }
@@ -967,18 +982,30 @@
   }
 
   // ---------- results actions ----------
-  $("retryWrongBtn").onclick = () => {
-    const wrongs = S.order.filter((id) => gradeOne(qById(id)) === "wrong");
-    if (!wrongs.length) { toast("No wrong answers to retry 🎉"); return; }
+  function retryQuestions(ids) {
     if (!replaceQuiz()) return;
     S = {
-      mode: S.mode, order: shuffle(wrongs), answers: {}, flagged: new Set(),
+      mode: S.mode, order: shuffle(ids), answers: {}, flagged: new Set(),
       idx: 0, elapsed: 0, shuffleMap: {}, finished: false, revealed: new Set(),
       showCounts: S.showCounts,
     };
     show("quiz"); startTimer(); renderQuestion(); saveSession();
+  }
+  $("retryWrongBtn").onclick = () => {
+    if (!S?.finished) return;
+    const wrongs = S.order.filter((id) => gradeOne(qById(id)) === "wrong");
+    if (!wrongs.length) { toast("No wrong answers to retry 🎉"); return; }
+    retryQuestions(wrongs);
   };
-  $("reviewBtn").onclick = () => $("reviewList").scrollIntoView({ behavior: "smooth" });
+  $("retryFlaggedBtn").onclick = () => {
+    if (!S?.finished) return;
+    const flagged = S.order.filter((id) => S.flagged.has(id));
+    if (flagged.length) retryQuestions(flagged);
+  };
+  $("reviewBtn").onclick = () => {
+    $("reviewList").focus({ preventScroll: true });
+    $("reviewList").scrollIntoView({ behavior: "smooth" });
+  };
   $("newBtn").onclick = () => { S = null; refreshStartStats(); show("start"); };
 
   // Keep the top question count in sync with the type + dedupe filters.

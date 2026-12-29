@@ -148,3 +148,12 @@ consider supporting its continued development — every tip is genuinely appreci
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?style=flat-square&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/IvanBBaev)
 [![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/ivanbbaev)
 [![Donate via Donatree](https://img.shields.io/badge/Donate-Donatree-22c55e?style=flat-square&logo=liberapay&logoColor=white)](https://donatr.ee/ivanbbaev/)
+
+## Review flagged questions
+
+Flag questions during a quiz to revisit them after grading. Incorrect and
+unanswered questions keep their flags in the regular review. Correct flagged
+answers have a separate section, with links to full-size images.
+**Retry flagged questions** starts a fresh attempt in the same mode with
+just those questions, no saved answers and no flags. Retrying wrong answers
+still includes only graded mistakes.

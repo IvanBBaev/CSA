@@ -653,3 +653,49 @@ test("recover the consecutive score suffix without moving dates or renumbering a
   get("historyExport").click();
   assert.deepEqual(JSON.parse(decodeURIComponent(exported.split(",")[1])).stats, saved);
 });
+
+test("review includes correct flags once and retries only flagged image and text questions", async () => {
+  const bank = [
+    { ...single, image: "images/one diagram.png", imageAlt: "Circle in a box." },
+    { ...single, id: 12, text: "Wrong flag" }, { ...single, id: 13, text: "Unflagged miss" },
+    { ...single, id: 23, text: "Skipped flag" },
+  ];
+  const saved = {
+    order: [11, 12, 13, 23], flagged: [11, 12, 23], mode: "exam",
+    answers: { 11: ["B"], 12: ["A"], 13: ["C"] },
+  };
+  const key = "csa.session";
+  const storage = new Map([[key, JSON.stringify(saved)]]);
+  const get = await boot(bank, storage);
+  get("resumeBtn").click();
+  get("finishBtn").click();
+  const [wrong, skipped, correct] = get("reviewList").children;
+  assert.equal(wrong.children.length, 3);
+  assert.match(wrong.children[1].children[0].innerHTML, /Flagged.*#12/);
+  assert.doesNotMatch(wrong.children[2].children[0].innerHTML, /Flagged/);
+  assert.match(skipped.children[1].children[0].innerHTML, /Flagged.*#23/);
+  assert.equal(correct.children.length, 2);
+  assert.match(correct.children[1].children[0].innerHTML, /Flagged.*#11/);
+  assert.match(correct.children[1].children.at(-1).innerHTML, /tag-ok/);
+  const figure = correct.children[1].children.find((child) => child.classList.contains("qimage"));
+  assert.equal(figure.children[1].href, "images/one%20diagram.png");
+  const retry = get("retryFlaggedBtn");
+  assert.match(retry.textContent, /\(3\)/);
+  assert.equal(retry.disabled, false);
+
+  const other = JSON.stringify({ order: [13], mode: "practice" });
+  storage.set(key, other);
+  get.confirm = () => false;
+  retry.click();
+  assert.equal(storage.get(key), other);
+  get.confirm = () => true;
+  retry.click();
+  const fresh = JSON.parse(storage.get(key));
+  assert.deepEqual(fresh.order.sort((a, b) => a - b), [11, 12, 23]);
+  assert.equal(fresh.mode, "exam");
+  assert.deepEqual(fresh.answers, {});
+  assert.deepEqual(fresh.flagged, []);
+  get("finishBtn").click();
+  assert.equal(retry.disabled, true);
+  assert.equal(retry.classList.contains("hidden"), true);
+});

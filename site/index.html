@@ -154,6 +154,7 @@
           <button type="button" class="btn-ghost" id="reviewBtn" style="flex:1">🔍 Review answers</button>
           <button type="button" class="btn-ghost" id="newBtn" style="flex:1">＋ New session</button>
         </div>
+        <button type="button" class="btn-ghost hidden" id="retryFlaggedBtn" disabled>Retry flagged questions</button>
       </div>
 
       <section id="topicComparison" class="card" aria-labelledby="topicsTitle">
@@ -177,7 +178,7 @@
             the contributions even if topic accuracy stays the same.</p>
         </div>
       </section>
-      <div id="reviewList"></div>
+      <section id="reviewList" tabindex="-1" aria-label="Answer review"></section>
     </section>
   </main>
 
