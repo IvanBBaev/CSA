@@ -162,3 +162,10 @@ answers have a separate section, with links to full-size images.
 **Retry flagged questions** starts a fresh attempt in the same mode with
 just those questions, no saved answers and no flags. Retrying wrong answers
 still includes only graded mistakes.
+
+## Retry a failed load
+
+If the question list cannot be loaded, choose **Try again**. The app requests
+a fresh copy without reloading the page. A stalled request times out after
+20 seconds. A failed request keeps stored scores and answers. A successful retry focuses **Resume** when a saved quiz is
+available and **Start** otherwise.

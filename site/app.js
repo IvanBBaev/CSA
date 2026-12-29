@@ -1027,6 +1027,10 @@
     startSession(sess);
   };
   $("homeBrand").onclick = () => {
+    if (!BANK.length) {
+      if (!$("bankRetryBtn").disabled) $("bankRetryBtn").focus();
+      return;
+    }
     saveSession();
     stopTimer();
     S = null;
@@ -1103,13 +1107,53 @@
     return questions;
   }
 
-  fetch("questions.json")
-    .then((r) => r.json())
-    .then((data) => { BANK = validateBank(data); refreshStartStats(); })
-    .catch((err) => {
-      $("screen-start").innerHTML =
-        `<div class="card"><h2>Could not load questions</h2><p class="muted">Serve this folder over HTTP (e.g. <span class="kbd">python3 -m http.server</span>) rather than opening the file directly.<br><br>${escapeHtml(err.message)}</p></div>`;
-    });
+  // Keep the original controls and event handlers in place during a retry.
+  let loading = false;
+  async function loadQuestions(retry) {
+    if (loading || BANK.length) return;
+    loading = true;
+    const panel = $("bankLoading");
+    const button = $("bankRetryBtn");
+    const status = $("bankStatus");
+    button.disabled = true;
+    panel.setAttribute("aria-busy", "true");
+    $("bankHint").classList.add("hidden");
+    $("screen-start").classList.add("hidden");
+    status.textContent = "Loading questions…";
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    try {
+      const response = await fetch("questions.json", {
+        cache: retry ? "reload" : "default",
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      BANK = validateBank(await response.json());
+      refreshStartStats();
+      panel.classList.add("hidden");
+      $("screen-start").classList.remove("hidden");
+      if (retry) {
+        const resume = !$("resumeRow").classList.contains("hidden");
+        $(resume ? "resumeBtn" : "startBtn").focus();
+      }
+    } catch (error) {
+      BANK = [];
+      panel.classList.remove("hidden");
+      $("screen-start").classList.add("hidden");
+      const reason = controller.signal.aborted ? "The request timed out." : error?.message;
+      status.textContent = "Could not load questions. " + (reason || "Try again.");
+      $("bankHint").classList.remove("hidden");
+      button.classList.remove("hidden");
+      button.disabled = false;
+      if (retry) button.focus();
+    } finally {
+      clearTimeout(timeout);
+      panel.setAttribute("aria-busy", "false");
+      loading = false;
+    }
+  }
+  $("bankRetryBtn").onclick = () => loadQuestions(true);
+  loadQuestions(false);
 
   window.addEventListener("storage", (event) => {
     if (!BANK.length || temporary.has(LS.session)) return;

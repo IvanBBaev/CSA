@@ -75,10 +75,15 @@ async function boot(bank, storage) {
   };
   app.runInNewContext({
     document, localStorage, window: { addEventListener(type, fn) { get["on" + type] = fn; }, scrollTo() {} },
-    fetch: async () => ({ json: async () => bank }),
+    fetch: typeof bank === "function" ? bank : async () => ({ ok: true, json: async () => bank }),
     confirm: (message) => get.confirm?.(message) ?? true,
     setInterval(callback) { get.tick = callback; return 1; }, clearInterval() {},
-    setTimeout: () => 1, clearTimeout() {},
+    AbortController,
+    setTimeout(callback, delay) {
+      if (delay === 20000) get.expire = callback;
+      return delay;
+    },
+    clearTimeout(id) { if (id === 20000) get.expire = undefined; },
   });
   await new Promise(setImmediate);
   return get;
@@ -746,8 +751,62 @@ test("an invalid answer or missing illustration description does not displace a 
   ]) {
     const storage = new Map([["csa.session", prior]]);
     const get = await boot(bank, storage);
-    assert.match(get("screen-start").innerHTML, /Could not load questions/);
+    assert.match(get("bankStatus").textContent, /Could not load questions/);
     assert.equal(storage.get("csa.session"), prior);
     assert.equal(storage.has("csa.stats"), false);
   }
+});
+
+test("reload the bank once after a failed request and resume the quiz saved during the retry", async () => {
+  const calls = [];
+  let release;
+  const source = async (path, options) => {
+    calls.push([path, options.cache]);
+    if (calls.length === 1) return { ok: false, status: 503, json: () => assert.fail("HTTP failure") };
+    if (calls.length === 2) throw new Error("Temporarily offline");
+    if (calls.length === 3) {
+      return new Promise((_, reject) => {
+        options.signal.addEventListener("abort", () => reject(new Error("cancelled")));
+      });
+    }
+    return { ok: true, json: () => new Promise((resolve) => { release = resolve; }) };
+  };
+  const storage = new Map();
+  const get = await boot(source, storage);
+  const focus = get.focused;
+  const retry = get("bankRetryBtn");
+  assert.match(get("bankStatus").textContent, /HTTP 503/);
+  assert.equal(get("screen-start").classList.contains("hidden"), true);
+  get("homeBrand").click();
+  assert.equal(focus(), retry);
+  await retry.onclick();
+  assert.match(get("bankStatus").textContent, /Temporarily offline/);
+  assert.equal(get.expire, undefined);
+  const stalled = retry.onclick();
+  get.expire();
+  await stalled;
+  assert.match(get("bankStatus").textContent, /timed out/);
+  assert.equal(focus(), retry);
+  assert.equal(retry.disabled, false);
+  const loaded = retry.onclick();
+  await retry.onclick();
+  assert.equal(retry.disabled, true);
+  assert.equal(get("bankLoading")["aria-busy"], "true");
+  const key = "csa.session";
+  const raw = JSON.stringify({ order: [11], mode: "exam", answers: { 11: ["B"] } });
+  storage.set(key, raw);
+  release([single]);
+  await loaded;
+  assert.deepEqual(calls, [
+    ["questions.json", "default"], ["questions.json", "reload"],
+    ["questions.json", "reload"], ["questions.json", "reload"],
+  ]);
+  assert.equal(get.expire, undefined);
+  assert.equal(get("bankLoading")["aria-busy"], "false");
+  assert.equal(get("bankLoading").classList.contains("hidden"), true);
+  assert.equal(get("screen-start").classList.contains("hidden"), false);
+  assert.equal(focus(), get("resumeBtn"));
+  assert.equal(storage.get(key), raw);
+  get("resumeBtn").click();
+  assert.deepEqual(JSON.parse(storage.get(key)).answers, { 11: ["B"] });
 });
