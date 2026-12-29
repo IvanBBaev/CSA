@@ -165,6 +165,11 @@ can save pending answers, completed scores and theme changes independently.
 It keeps a conflicting copy in this tab if another tab changed the saved
 data. Download the history before closing a tab with unsaved scores.
 
+On the start screen, each conflict has its own **Use browser** button.
+Choose it to discard only that change in this tab after confirmation.
+Download the history or pause and download your quiz before doing so if you
+want both copies. If the browser copy changes again, retry before choosing.
+
 If browser storage is blocked or full, keep the tab open. You can finish and
 review the quiz. A notice appears when some changes only last in this tab.
 Reloading may bring back older scores or answers. You can still download your

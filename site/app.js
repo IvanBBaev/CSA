@@ -85,8 +85,64 @@
     return true;
   }
 
+  // A retry can recover one key while another still has two different versions.
+  const conflicts = new Map();
+  const versions = [
+    [LS.session, "browserSessionBtn", "quiz"],
+    [LS.stats, "browserScoresBtn", "score history"],
+    [LS.theme, "browserThemeBtn", "theme"],
+    [LS.letterMode, "browserLettersBtn", "keyboard setting"],
+  ];
+
+  function showStorageChoices() {
+    $("storageChoices").hidden = !!S || !BANK.length || conflicts.size === 0;
+    for (const [key, button] of versions) $(button).hidden = !conflicts.has(key);
+  }
+
+  function adoptSaved(key, value) {
+    recent.set(key, value);
+    if (key === LS.theme) applyTheme(value || "dark", false);
+    if (key === LS.letterMode) applyLetterMode(value);
+  }
+
+  for (const [key, button, label] of versions) {
+    $(button).onclick = () => {
+      if (S || !BANK.length || !conflicts.has(key)) return;
+      const saved = conflicts.get(key);
+      const local = recent.get(key);
+      const action = saved === null ? "The browser copy was removed." : "Use the browser copy?";
+      if (!confirm(action + " Discard the unsaved " + label + " in this tab?")) return;
+      const status = $("storageStatus");
+      let current;
+      try { current = localStorage.getItem(key); }
+      catch {
+        status.textContent = "Cannot read the browser copy. Your changes stayed in this tab.";
+        status.hidden = false;
+        status.focus();
+        return;
+      }
+      let message;
+      if (S || conflicts.get(key) !== saved || recent.get(key) !== local || current !== saved) {
+        message = "The " + label + " changed again. Try saving again before choosing a version.";
+      } else {
+        dirty.delete(key);
+        temporary.delete(key);
+        adoptSaved(key, saved);
+        message = saved === null ? "The local " + label + " was discarded."
+          : "Using the browser version of your " + label + ".";
+      }
+      conflicts.delete(key);
+      showStorageChoices();
+      if (!S) refreshStartStats();
+      $("storageNotice").hidden = temporary.size === 0;
+      status.hidden = false;
+      status.textContent = message;
+      status.focus();
+    };
+  }
+
   $("storageRetryBtn").onclick = () => {
-    let conflict = false;
+    conflicts.clear();
     for (const [key, original] of temporary) {
       try {
         const stored = localStorage.getItem(key);
@@ -98,22 +154,20 @@
             const id = storedAttempt(value, "attemptId");
             if (id && id === storedAttempt(stored, "attemptId") && gradedInStorage(id)) {
               if (attemptId === id) stopSavingQuiz();
-              conflict = true;
+              conflicts.set(key, stored);
               continue;
             }
           }
           if (stored !== value) {
             if (stored !== original) {
-              conflict = true;
+              conflicts.set(key, stored);
               continue;
             }
             persist(key, value);
           }
           dirty.delete(key);
         } else {
-          recent.set(key, stored);
-          if (key === LS.theme) applyTheme(stored || "dark", false);
-          if (key === LS.letterMode) applyLetterMode(stored);
+          adoptSaved(key, stored);
         }
         temporary.delete(key);
       } catch {
@@ -124,8 +178,9 @@
     const status = $("storageStatus");
     status.hidden = false;
     $("storageNotice").hidden = temporary.size === 0;
-    status.textContent = conflict
-      ? "Saved data changed elsewhere. The conflicting changes stayed in this tab."
+    showStorageChoices();
+    status.textContent = conflicts.size
+      ? "Saved data changed elsewhere. Your changes stayed in this tab. Choose a version on the start screen."
       : temporary.size
         ? "Some changes still cannot be saved. Keep this tab open."
         : "Browser storage is available. Your changes are saved.";
@@ -2057,6 +2112,7 @@
   // ---------- screen switch ----------
   function show(name) {
     if (name !== "start") cancelImports();
+    showStorageChoices();
     $("copyNotice").hidden = !S?.copyOnly;
     if (name === "start" || name === "results") closeGrid();
     ["start", "quiz", "paused", "results"].forEach((s) =>
