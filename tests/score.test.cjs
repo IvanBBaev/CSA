@@ -1278,3 +1278,48 @@ test("cancel leaving a paused quiz that another tab has replaced", async () => {
   get.tick(6000);
   assert.equal(storage.get(key), newer);
 });
+
+test("practice a missed topic with both skips and errors, excluding correct answers", async () => {
+  const bank = [
+    { ...single, id: 10, text: "Which business rule applies?" },
+    { ...single, id: 11, text: "Which report format?" },
+    { ...single, id: 12, text: "What do these business rules share?", image: "images/shape.png", imageAlt: "Outline of a circle" },
+    { ...single, id: 13, text: "What triggers a business rule?" },
+  ];
+  const key = "csa.session";
+  const storage = new Map([[key, JSON.stringify({
+    mode: "exam", order: [12, 11, 10, 13], elapsed: 15, flagged: [11, 10],
+    answers: { 11: ["A"], 10: ["A"], 13: ["B"] }, showCounts: true,
+    shuffleMap: {
+      10: [1, 0, 3, 2], 11: [0, 2, 1, 3], 12: [2, 0, 3, 1], 13: [3, 2, 0, 1],
+    },
+  })]]);
+  const get = await boot(bank, storage);
+  get("resumeBtn").click();
+  get("finishBtn").click();
+  const previous = storage.get("csa.stats");
+  const buttons = get("focusChoices").children;
+  assert.deepEqual(buttons.map((b) => b.textContent), ["Automation (2)", "Reports (1)"]);
+  buttons[0].focus();
+  get.press("Enter");
+  const next = JSON.parse(storage.get(key));
+  assert.deepEqual(next.order, [12, 10]);
+  assert.deepEqual(next.flagged, [10]);
+  assert.deepEqual(next.shuffleMap, { 10: [1, 0, 3, 2], 12: [2, 0, 3, 1] });
+  assert.equal(next.mode, "practice");
+  assert.equal(next.showCounts, true);
+  assert.equal(next.elapsed, 0);
+  assert.deepEqual(next.answers, {});
+  buttons[1].click();
+  assert.equal(JSON.parse(storage.get(key)).attemptId, next.attemptId);
+  assert.equal(storage.get("csa.stats"), previous);
+});
+
+test("a perfect score offers no missed topic sets", async () => {
+  const get = await boot([single], new Map());
+  get("startBtn").click();
+  get("qOptions").children[1].click();
+  get("finishBtn").click();
+  assert.equal(get("focusSet").classList.contains("hidden"), true);
+  assert.equal(get("focusChoices").children.length, 0);
+});

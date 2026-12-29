@@ -178,6 +178,9 @@ a { color: var(--blue); }
 #screen-paused .row-actions { justify-content: center; flex-wrap: wrap; }
 #screen-paused .btn-primary { width: auto; margin: 0; }
 #pauseBtn { min-height: 44px; }
+#focusChoices { flex-wrap: wrap; }
+#focusChoices button { min-height: 44px; overflow-wrap: anywhere; }
+#focusChoices button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 #homeBrand:focus-visible, #pauseBtn:focus-visible, #screen-paused :focus-visible {
   outline: 3px solid var(--text); outline-offset: 3px;
 }

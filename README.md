@@ -75,6 +75,14 @@ The chart uses the latest consecutive valid scores, up to 30. Dates are aligned
 with the most recent scores, including after a restore from an older browser.
 A damaged entry cannot stop grading. Backup imports still require valid data.
 
+## Practice by topic
+
+On the results screen, choose a topic to retry its incorrect and skipped
+questions with immediate feedback. Topics are estimated from question wording. The largest set appears first.
+The retry keeps question order, flags and shuffled choices. Previous answers
+and the timer reset. Selecting a set does not add another score until you
+finish it.
+
 ## Quiz time
 
 Choose **Pause** to hide the current question and stop the clock. **Continue

@@ -1110,6 +1110,7 @@
     const wrongs = S.order.filter((id) => gradeOne(qById(id)) === "wrong");
     const skips = S.order.filter((id) => gradeOne(qById(id)) === "skip");
     const flagged = S.order.filter((id) => S.flagged.has(id));
+    renderFocusSets();
     const skipped = $("retrySkippedBtn");
     skipped.classList.toggle("hidden", !skips.length);
     skipped.disabled = !skips.length;
@@ -1173,7 +1174,33 @@
   }
 
   // ---------- results actions ----------
-  function retryQuestions(ids, { keepOrder = false } = {}) {
+  function renderFocusSets() {
+    const choices = $("focusChoices");
+    choices.innerHTML = "";
+    const groups = new Map();
+    const completed = S;
+    for (const id of S.order) {
+      const q = qById(id);
+      if (gradeOne(q) === "correct") continue;
+      const name = topicOf(q);
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push(id);
+    }
+    $("focusSet").classList.toggle("hidden", groups.size === 0);
+    // Keep ties in the original quiz order and preserve order within each group.
+    for (const [name, ids] of [...groups].sort((a, b) => b[1].length - a[1].length)) {
+      const button = el("button", "btn-ghost");
+      button.textContent = `${name} (${ids.length})`;
+      button.setAttribute("aria-label", `Practice ${name}, ${ids.length} ${ids.length === 1 ? "question" : "questions"}`);
+      button.onclick = () => {
+        if (S !== completed || !S.finished) return;
+        retryQuestions(ids, { keepOrder: true, mode: "practice" });
+      };
+      choices.appendChild(button);
+    }
+  }
+
+  function retryQuestions(ids, { keepOrder = false, mode = S.mode } = {}) {
     if (!replaceQuiz()) return;
     const shuffleMap = {};
     if (keepOrder) {
@@ -1182,7 +1209,7 @@
       }
     }
     S = {
-      mode: S.mode, order: keepOrder ? ids : shuffle(ids), answers: {},
+      mode, order: keepOrder ? ids : shuffle(ids), answers: {},
       flagged: new Set(keepOrder ? ids.filter((id) => S.flagged.has(id)) : []),
       idx: 0, elapsed: 0, shuffleMap, finished: false, revealed: new Set(),
       showCounts: S.showCounts,
