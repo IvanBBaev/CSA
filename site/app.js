@@ -1405,6 +1405,7 @@
   $("finishBtn").onclick = () => finish();
 
   function needsAttention(id) {
+    if (gridView === "flagged") return S.flagged.has(id);
     const state = answerState(S, id);
     return gridView === "mismatch" ? state === "mismatch" : state !== "answered";
   }
@@ -1465,7 +1466,8 @@
     for (const [view, button] of Object.entries(gridViews)) {
       button.setAttribute("aria-pressed", String(gridView === view));
     }
-    $("nextOpenBtn").textContent = gridView === "mismatch" ? "Next count to check" : "Next unfinished";
+    $("nextOpenBtn").textContent = gridView === "flagged" ? "Next flagged question"
+      : gridView === "mismatch" ? "Next count to check" : "Next unfinished";
     $("nextOpenBtn").disabled = !S.order.some(needsAttention);
     $("countLegend").classList.toggle("hidden", !S.showCounts);
     S.order.forEach((id, i) => {

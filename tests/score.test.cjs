@@ -2681,3 +2681,35 @@ test("choosing a browser quiz rechecks its contents after confirmation", async (
   get("resumeBtn").click();
   assert.equal(get("flagBtn")["aria-pressed"], "true");
 });
+
+test("Next flagged stays inside the visible filter, wraps and follows flag removal", async () => {
+  const bank = [21, 22, 23].map((id) => ({ ...single, id }));
+  const saved = {
+    order: [23, 21, 22], mode: "exam", flagged: [22, 23],
+    answers: { 22: ["B"], 23: ["A"] },
+  };
+  const key = "csa.session";
+  const storage = new Map([[key, JSON.stringify(saved)]]);
+  const get = await boot(bank, storage);
+  get("resumeBtn").click();
+  const next = () => { get("nextOpenBtn").focus(); get.press("Enter"); };
+  const focused = get.focused;
+  get("gridToggle").click();
+  get("gridFlaggedBtn").click();
+  assert.equal(get("nextOpenBtn").textContent, "Next flagged question");
+  next();
+  assert.equal(JSON.parse(storage.get(key)).idx, 2);
+  assert.equal(focused(), get("qText"));
+  next();
+  assert.equal(JSON.parse(storage.get(key)).idx, 0);
+  get("flagBtn").click();
+  next();
+  assert.equal(JSON.parse(storage.get(key)).idx, 2);
+  get("flagBtn").click();
+  assert.equal(get("nextOpenBtn").disabled, true);
+  assert.deepEqual(JSON.parse(storage.get(key)).answers, saved.answers);
+  get("gridAllBtn").click();
+  assert.equal(get("nextOpenBtn").disabled, false);
+  next();
+  assert.equal(JSON.parse(storage.get(key)).idx, 1);
+});
