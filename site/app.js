@@ -237,16 +237,23 @@
   const displayText = (q) =>
     S && S.showCounts ? q.text : withoutHints(q.text);
 
-  // Normalized stem used for duplicate detection: drop the answer-count hint,
-  // lowercase, and collapse whitespace so wording-identical items collapse.
+  // Topic detection uses only the normalized stem, never the answer choices.
   const normKey = (q) =>
     withoutHints(q.text).toLowerCase().replace(/\s+/g, " ").trim();
 
-  // Keep the first occurrence of each distinct question stem.
+  // A repeated stem may refer to a different set of choices. Associate
+  // each option with its own verdict before ignoring the lettering order.
+  function duplicateKey(q) {
+    const choices = q.options.map((option) =>
+      JSON.stringify([option.text.trim(), q.correct.includes(option.letter)])
+    ).sort();
+    return JSON.stringify([normKey(q), q.type, choices, q.image, q.imageAlt]);
+  }
+
   function dedupeQuestions(pool) {
     const seen = new Set();
     return pool.filter((q) => {
-      const k = normKey(q);
+      const k = duplicateKey(q);
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
