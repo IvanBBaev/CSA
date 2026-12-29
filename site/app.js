@@ -373,10 +373,12 @@
 
   const saveSession = () => {
     if (!S || S.finished) return;
+    sampleClock();
     const slim = {
       attemptId, mode: S.mode, order: S.order, answers: S.answers,
       revisions: S.order.map((id) => revisions.get(id)),
       flagged: [...S.flagged], revealed: [...S.revealed], idx: S.idx,
+      ...(S.fractionMs ? { fractionMs: S.fractionMs } : {}),
       elapsed: S.elapsed, shuffleMap: S.shuffleMap, showCounts: S.showCounts,
     };
     if (!canSaveQuiz()) return;
@@ -635,7 +637,7 @@
       S = {
         mode: restore.mode, order: restore.order, answers: restore.answers || {},
         flagged: new Set(restore.flagged || []), idx: restore.idx || 0,
-        elapsed: restore.elapsed || 0, shuffleMap: restore.shuffleMap || {},
+        elapsed: restore.elapsed || 0, fractionMs: savedFraction(restore), shuffleMap: restore.shuffleMap || {},
         finished: false, showCounts: !!restore.showCounts,
         revealed: new Set(restore.revealed || Object.keys(restore.answers || {}).map(Number)),
       };
@@ -656,17 +658,45 @@
   }
 
   // ---------- timer ----------
-  function startTimer() {
-    stopTimer();
-    timerInt = setInterval(() => {
-      if (!S || S.finished) return;
-      S.elapsed++;
-      $("timer").textContent = fmtTime(S.elapsed);
-      if (S.elapsed % 5 === 0) saveSession();
-    }, 1000);
+  // Timers can be delayed by a busy or background tab. Measure elapsed
+  // time separately from how often the browser delivers callbacks.
+  let clock = null;
+  function sampleClock() {
+    if (!S || !clock || S.finished) return;
+    const now = Math.floor(performance.now());
+    if (!Number.isSafeInteger(now) || now < clock.last) return;
+    const ms = (S.fractionMs || 0) + (now - clock.last);
+    clock.last = now;
+    S.fractionMs = ms % 1000;
+    S.elapsed = Math.min(Number.MAX_SAFE_INTEGER, S.elapsed + Math.floor(ms / 1000));
     $("timer").textContent = fmtTime(S.elapsed);
   }
-  const stopTimer = () => { if (timerInt) clearInterval(timerInt); timerInt = null; };
+
+  function savedFraction(saved) {
+    const ms = saved.fractionMs;
+    return Number.isInteger(ms) && ms > 0 && ms < 1000 ? ms : 0;
+  }
+
+  function startTimer() {
+    stopTimer();
+    const active = { last: Math.floor(performance.now()), saved: S.elapsed };
+    clock = active;
+    $("timer").textContent = fmtTime(S.elapsed);
+    timerInt = setInterval(() => {
+      if (!S || S.finished || active !== clock) return;
+      sampleClock();
+      if (S.elapsed - active.saved >= 5) {
+        active.saved = S.elapsed;
+        saveSession();
+      }
+    }, 1000);
+  }
+
+  function stopTimer() {
+    if (timerInt !== null) clearInterval(timerInt);
+    timerInt = null;
+    clock = null;
+  }
 
   // ---------- question access ----------
   let questionsById = new Map();
@@ -954,6 +984,7 @@
       if (mismatch) open.push(`${mismatch} with the wrong number of selections`);
       if (open.length && !confirm(`${open.join(" and ")}. Finish anyway?`)) return;
     }
+    sampleClock();
     S.finished = true;
     stopTimer();
 

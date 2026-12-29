@@ -75,6 +75,13 @@ The chart uses the latest consecutive valid scores, up to 30. Dates are aligned
 with the most recent scores, including after a restore from an older browser.
 A damaged entry cannot stop grading. Backup imports still require valid data.
 
+## Quiz time
+
+Time runs while the quiz is open, including when a browser delays timer
+updates in another tab. Returning home stops the clock. Resuming carries
+over partial seconds, so opening the same attempt again never rounds each
+visit down to zero. A new attempt starts at zero.
+
 ## Limited browser storage
 
 Choose **Try saving again** when browser storage becomes available. The app

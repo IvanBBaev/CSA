@@ -74,12 +74,19 @@ async function boot(bank, storage) {
     setItem: (key, value) => storage.set(key, value),
     removeItem: (key) => storage.delete(key),
   };
+  let now = 0;
+  get.advance = (ms) => { now += ms; };
   app.runInNewContext({
+    performance: { now: () => now },
     crypto: { getRandomValues(pair) { pair[0] = ++attemptSequence; return pair; } },
     document, localStorage, window: { addEventListener(type, fn) { get["on" + type] = fn; }, scrollTo() {} },
     fetch: typeof bank === "function" ? bank : async () => ({ ok: true, json: async () => bank }),
     confirm: (message) => get.confirm?.(message) ?? true,
-    setInterval(callback) { get.tick = callback; return 1; }, clearInterval() {},
+    setInterval(callback, period) {
+      get.tick = (delay = period) => { get.advance(delay); callback(); };
+      return 1;
+    },
+    clearInterval() {},
     AbortController,
     setTimeout(callback, delay) {
       if (delay === 20000) get.expire = callback;
@@ -1172,4 +1179,52 @@ test("retry after denied reads recovers original scores and theme without a writ
   assert.equal(storage.get(scores), original);
   assert.equal(get("storageNotice").hidden, true);
   assert.equal(get("statAttempts").textContent, 2);
+});
+
+test("a delayed timer catches up once and preserves fractions across a saved break", async () => {
+  const storage = new Map();
+  const get = await boot([single], storage);
+  get("startBtn").click();
+  const key = "csa.session";
+  get.tick(12750);
+  assert.equal(get("timer").textContent, "0:12");
+  assert.equal(JSON.parse(storage.get(key)).elapsed, 12);
+  get.advance(100);
+  get("homeBrand").click();
+  assert.equal(JSON.parse(storage.get(key)).fractionMs, 850);
+  const old = get.tick;
+  get.advance(60000);
+  get("resumeBtn").click();
+  assert.equal(get("timer").textContent, "0:12");
+  old(150);
+  assert.equal(get("timer").textContent, "0:12");
+  get.tick(0);
+  assert.equal(get("timer").textContent, "0:13");
+  get.advance(1770);
+  get("finishBtn").click();
+  assert.equal(get("rTime").textContent, "0:14");
+  assert.equal(storage.has(key), false);
+});
+
+test("backwards clock readings cannot invent elapsed time or invalidate a saved attempt", async () => {
+  const storage = new Map();
+  const get = await boot([single], storage);
+  get("startBtn").click();
+  get.tick(900);
+  get.tick(-100);
+  get.tick(190);
+  assert.equal(get("timer").textContent, "0:00");
+  get.tick(20);
+  assert.equal(get("timer").textContent, "0:01");
+  get("homeBrand").click();
+  const key = "csa.session";
+  const saved = JSON.parse(storage.get(key));
+  assert.equal(saved.fractionMs, 10);
+  storage.set(key, JSON.stringify({ ...saved, fractionMs: 2000, elapsed: Number.MAX_SAFE_INTEGER }));
+  get("resumeBtn").click();
+  get.tick(6000);
+  get("homeBrand").click();
+  const latest = JSON.parse(storage.get(key));
+  assert.equal(latest.elapsed, Number.MAX_SAFE_INTEGER);
+  assert.equal(latest.fractionMs ?? 0, 0);
 });
