@@ -349,7 +349,9 @@ Press Escape to close the overview. Reopening it shows all questions.
 With **Show number of correct answers** enabled, the overview also marks
 questions with too few or too many selections. The exam asks before grading
 those answers. Turn the option off to hide count hints everywhere. Grading
-still checks the exact set of selected letters.
+still checks the exact set of selected letters. If a recovered answer
+repeats a letter, the counter shows the distinct visible choices and
+asks you to clear and reselect. A repeated letter cannot earn credit.
 
 ## Clear an answer
 

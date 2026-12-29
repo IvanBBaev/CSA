@@ -1358,7 +1358,10 @@
     if (!selected) return "unanswered";
     if (!session.showCounts) return "answered";
     const q = qById(id);
-    if (q.type !== "multi" || selected === q.correct.length) return "answered";
+    // A legacy save can repeat a letter. It is only one visible choice,
+    // but grading must still reject the malformed answer until it is edited.
+    if (q.type !== "multi" || (selected === q.correct.length &&
+        new Set(session.answers[id]).size === selected)) return "answered";
     if (session.mode === "practice") {
       const shown = session.revealed;
       if (!shown || (Array.isArray(shown) ? shown.includes(id) : shown.has(id))) return "answered";
@@ -1379,7 +1382,14 @@
     const hint = $("choiceCount");
     const visible = S.showCounts && q.type === "multi" && !(S.mode === "practice" && S.revealed.has(q.id));
     hint.hidden = !visible;
-    hint.textContent = visible ? `${S.answers[q.id]?.length || 0} selected · choose ${q.correct.length}` : "";
+    if (!visible) {
+      hint.textContent = "";
+      return;
+    }
+    const letters = S.answers[q.id] || [];
+    const size = new Set(letters).size;
+    const warning = size === letters.length ? "" : " · Repeated saved choice. Clear and reselect.";
+    hint.textContent = `${size} selected · choose ${q.correct.length}${warning}`;
   }
 
   function renderFeedback(q) {

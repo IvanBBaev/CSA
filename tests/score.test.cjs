@@ -3243,3 +3243,28 @@ test("duplicate removal compares the labels learners see, preserving case", asyn
   get("startBtn").click();
   assert.deepEqual(JSON.parse(storage.get("csa.session")).order, [11, 22]);
 });
+
+test("recovered repeated letters cannot hide unfinished choices or repair a grade", async () => {
+  const question = { ...single, type: "multi", correct: ["A", "C"] };
+  for (const letters of [["A", "A"], ["A", "A", "C"]]) {
+    const saved = { order: [11], mode: "exam", showCounts: true, answers: { 11: letters } };
+    const storage = new Map([["csa.session", JSON.stringify(saved)]]);
+    const get = await boot([question], storage);
+    assert.equal(get("statResume").textContent, "0/1 · 1 to check");
+    get("resumeBtn").click();
+    assert.equal(get("choiceCount").textContent,
+      new Set(letters).size + " selected · choose 2 · Repeated saved choice. Clear and reselect.");
+    get("finishBtn").click();
+    assert.equal(get("rCorrect").textContent, 0);
+  }
+  const saved = { order: [11], mode: "exam", showCounts: false, answers: { 11: ["A", "A"] } };
+  const get = await boot([question], new Map([["csa.session", JSON.stringify(saved)]]));
+  assert.equal(get("statResume").textContent, "1/1");
+  get("resumeBtn").click();
+  assert.equal(get("choiceCount").textContent, "");
+  get("clearAnswerBtn").click();
+  get("qOptions").children[0].click();
+  get("qOptions").children[2].click();
+  get("finishBtn").click();
+  assert.equal(get("rCorrect").textContent, 1);
+});
