@@ -380,12 +380,44 @@
     status.textContent = "History download requested.";
   };
 
+  // A file provider can take longer than a trip back to the start screen.
+  // A late resolution must not touch the controls or result of a later read.
+  const pendingImports = new Set();
+  function beginImport(input, status, button, option) {
+    input.disabled = true;
+    if (option) option.disabled = true;
+    button.hidden = false;
+    status.textContent = "Reading file…";
+    function finish() {
+      if (!pendingImports.delete(cancel)) return;
+      input.value = "";
+      input.disabled = false;
+      if (option) option.disabled = false;
+      button.hidden = true;
+      button.onclick = null;
+    }
+    function cancel(manual) {
+      if (!pendingImports.has(cancel)) return;
+      finish();
+      status.textContent = manual ? "Import cancelled."
+        : "The page changed. Choose the file again to import.";
+      if (manual) input.focus();
+    }
+    pendingImports.add(cancel);
+    button.onclick = () => cancel(true);
+    return { active: () => pendingImports.has(cancel), finish };
+  }
+
+  function cancelImports() {
+    for (const cancel of pendingImports) cancel(false);
+  }
+
   $("historyFile").onchange = async () => {
     const input = $("historyFile");
     const file = input.files[0];
     if (!file || input.disabled) return;
     const status = $("historyStatus");
-    input.disabled = true;
+    const pending = beginImport(input, status, $("cancelHistory"));
     try {
       // Restore is a persistent replacement. Keep the current history intact
       // if the browser cannot store the backup.
@@ -396,14 +428,18 @@
       const current = localStorage.getItem(LS.stats);
       let stats;
       try {
-        const backup = file.size <= 32768 && JSON.parse(await file.text());
+        const contents = file.size <= 32768 && await file.text();
+        if (!pending.active()) return;
+        const backup = contents && JSON.parse(contents);
         if (backup?.app === "CSA" && backup.version === 1) stats = historyStats(backup.stats);
       } catch { /* An unreadable file is also an invalid backup. */ }
+      if (!pending.active()) return;
       if (!stats) {
         status.textContent = "Choose a valid CSA history backup of at most 32 KiB.";
         return;
       }
       const stillCurrent = () => {
+        if (!pending.active()) return false;
         if (!$("screen-start").classList.contains("hidden") && !temporary.has(LS.stats) &&
             localStorage.getItem(LS.stats) === current) return true;
         status.textContent = "The quiz or scores changed. Choose the backup again to restore.";
@@ -428,8 +464,7 @@
     } catch {
       status.textContent = "Could not restore history. Check browser storage.";
     } finally {
-      input.value = "";
-      input.disabled = false;
+      pending.finish();
     }
   };
 
@@ -663,7 +698,7 @@
     const status = $("quizImportStatus");
     const option = $("quizCopy");
     const copyOnly = !!option.checked;
-    input.disabled = option.disabled = true;
+    const pending = beginImport(input, status, $("cancelQuiz"), option);
     try {
       if (!BANK.length || S || (!copyOnly && temporary.has(LS.session))) {
         status.textContent = "Load the questions and restore browser storage first.";
@@ -672,8 +707,10 @@
       const original = copyOnly ? null : localStorage.getItem(LS.session);
       let quiz;
       try {
-        if (file.size <= quizFileLimit) quiz = readQuizFile(JSON.parse(await file.text()));
+        const contents = file.size <= quizFileLimit && await file.text();
+        if (pending.active() && contents) quiz = readQuizFile(JSON.parse(contents));
       } catch { /* Treat unreadable files as invalid. */ }
+      if (!pending.active()) return;
       if (!quiz) {
         status.textContent = "Choose a valid CSA quiz file of at most 256 KiB for this question bank.";
         return;
@@ -684,10 +721,12 @@
           return;
         }
         status.textContent = "Opened a copy. Your saved quiz and scores are unchanged.";
+        pending.finish();
         startSession(quiz, true);
         return;
       }
       const current = () => {
+        if (!pending.active()) return false;
         if (!S && !$("screen-start").classList.contains("hidden") && !temporary.has(LS.session) &&
             localStorage.getItem(LS.session) === original) return true;
         status.textContent = "The saved quiz changed. Choose the file again to restore.";
@@ -712,8 +751,7 @@
       status.textContent = copyOnly ? "Could not open a copy of the quiz."
         : "Could not restore the quiz. Check browser storage.";
     } finally {
-      input.disabled = option.disabled = false;
-      input.value = "";
+      pending.finish();
     }
   };
 
@@ -1919,6 +1957,7 @@
 
   // ---------- screen switch ----------
   function show(name) {
+    if (name !== "start") cancelImports();
     $("copyNotice").hidden = !S?.copyOnly;
     if (name === "start" || name === "results") closeGrid();
     ["start", "quiz", "paused", "results"].forEach((s) =>
@@ -2052,6 +2091,7 @@
     if (document.hidden && clock) saveSession();
   });
   window.addEventListener("pagehide", (event) => {
+    cancelImports();
     if (event.persisted) pauseQuiz(false);
     else if (clock) saveSession();
   });

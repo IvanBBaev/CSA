@@ -2385,3 +2385,71 @@ test("a slow file copy cannot displace the active quiz", async () => {
   assert.match(get("quizImportStatus").textContent, /changed/);
   assert.equal(storage.get("csa.session"), active);
 });
+
+function holdImport(input) {
+  let release;
+  input.files = [{ size: 512, text: () => new Promise((resolve) => { release = resolve; }) }];
+  const reading = input.onchange();
+  assert.equal(input.disabled, true);
+  return async (data) => {
+    release(JSON.stringify(data));
+    await reading;
+  };
+}
+
+test("cancelling a pending file lets a second read finish without being overwritten", async () => {
+  const storage = new Map();
+  const { get, backup } = await pausedQuizFile(storage);
+  const original = storage.get("csa.session");
+  get.confirm = () => assert.fail("Cancelled files must never be applied");
+  const input = get("quizFile");
+  const late = holdImport(input);
+  const history = holdImport(get("historyFile"));
+  assert.equal(get("cancelQuiz").hidden, false);
+  get("cancelQuiz").click();
+  assert.equal(get("cancelQuiz").hidden, true);
+  assert.equal(get.focused(), input);
+  assert.equal(input.disabled, false);
+  assert.equal(get("historyFile").disabled, true);
+  assert.equal(get("quizCopy").disabled, false);
+  get("quizCopy").checked = true;
+  const next = holdImport(input);
+  await late(backup);
+  assert.equal(input.disabled, true);
+  assert.equal(get("cancelQuiz").hidden, false);
+  assert.match(get("quizImportStatus").textContent, /Reading/);
+  get("cancelHistory").click();
+  assert.equal(get("historyFile").disabled, false);
+  await next(backup);
+  await history(historyBackup);
+  assert.match(get("historyStatus").textContent, /cancelled/);
+  assert.match(get("quizImportStatus").textContent, /Opened a copy/);
+  assert.equal(get("copyNotice").hidden, false);
+  assert.equal(storage.has("csa.stats"), false);
+  assert.equal(storage.get("csa.session"), original);
+});
+
+test("returning home or navigating back cannot revive an earlier file selection", async () => {
+  const storage = new Map();
+  const { get, backup } = await pausedQuizFile(storage);
+  const page = get;
+  get("quizCopy").checked = true;
+  const copy = holdImport(get("quizFile"));
+  get("resumeBtn").click();
+  get("pauseBtn").click();
+  get("pauseHomeBtn").click();
+  const current = storage.get("csa.session");
+  get.confirm = () => assert.fail("An abandoned import must not ask for confirmation");
+  assert.equal(get("quizFile").disabled, false);
+  await copy(backup);
+  assert.equal(get("screen-start").classList.contains("hidden"), false);
+  assert.equal(get("copyNotice").hidden, true);
+  const history = holdImport(get("historyFile"));
+  page.onpagehide({ persisted: true });
+  page.onpageshow({ persisted: true });
+  assert.equal(get("historyFile").disabled, false);
+  await history(historyBackup);
+  assert.match(get("historyStatus").textContent, /changed/);
+  assert.equal(storage.has("csa.stats"), false);
+  assert.equal(storage.get("csa.session"), current);
+});

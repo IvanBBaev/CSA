@@ -136,6 +136,10 @@ Keep it private. On the start screen use **Restore a paused quiz** to
 import a matching file up to 256 KiB. Only a confirmed restore with working
 browser storage replaces the saved quiz. Select **Resume** to continue.
 
+While a file is opening, **Cancel quiz import** or **Cancel history import**
+lets you choose another file immediately. Leaving the start screen also
+cancels the pending import. A late file cannot replace your selection.
+
 Select **Open a copy** before choosing the file to keep your saved quiz
 and scores intact. This also works when browser storage is blocked. The
 copy opens paused. Its retries stay in this tab too. Use **Download quiz**
