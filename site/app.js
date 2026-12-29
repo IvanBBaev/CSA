@@ -226,8 +226,7 @@
     return matches.length === 1 ? matches[0][0] : "Mixed topics";
   }
 
-  // Retain only aggregate counts for the last graded attempt. A stale or
-  // malformed breakdown must never be compared with a different score.
+  // Check each aggregate breakdown against its own score and graded total.
   function checkedTopics(rows, pct, tally) {
     if (!Array.isArray(rows) || !rows.length || rows.length > labels.size) return null;
     const counts = new Map();
@@ -240,7 +239,7 @@
       correct += row.correct;
       attempted += row.attempted;
     }
-    if (!Number.isSafeInteger(attempted) || displayPercent((correct * 100) / attempted) !== pct) return null;
+    if (!Number.isSafeInteger(attempted * 100) || displayPercent((correct * 100) / attempted) !== pct) return null;
     // Identical displayed scores can come from different attempts (7/10 vs 14/20).
     if (tally && (correct !== tally[0] || attempted !== tally[0] + tally[1])) return null;
     return [...counts.values()];
@@ -277,6 +276,20 @@
     return valid;
   }
 
+  // Keep the latest counts in the original field. Earlier counts follow
+  // lifetime attempt numbers, even when the oldest score leaves the chart.
+  function priorTopics(rows, st) {
+    const valid = {};
+    if (!rows || typeof rows !== "object" || Array.isArray(rows)) return valid;
+    const first = st.attempts - st.history.length + 1;
+    st.history.slice(0, -1).forEach((pct, index) => {
+      const id = first + index;
+      const topics = checkedTopics(rows[id], pct, st.tallies?.[id]);
+      if (topics) valid[id] = topics;
+    });
+    return valid;
+  }
+
   const loadStats = () => {
     let saved;
     try { saved = JSON.parse(readSaved(LS.stats)); }
@@ -299,8 +312,22 @@
       clean.worst = Math.min(clean.worst ?? 100, ...history);
       clean.lastPct = history.at(-1);
     }
-    const topics = checkedTopics(saved.topicCounts, clean.lastPct, tallies[clean.attempts]);
-    if (topics) clean.topicCounts = topics;
+    const rows = priorTopics(saved.topicHistory, clean);
+    // A client that appends only percentages can leave the prior counts
+    // in the latest slot. Match by ID even when two scores are identical.
+    if (saved.topicAttempt !== undefined && saved.topicAttempt !== clean.attempts) {
+      if (Number.isSafeInteger(saved.topicAttempt)) {
+        const previous = priorTopics({ [saved.topicAttempt]: saved.topicCounts }, clean);
+        Object.assign(rows, previous);
+      }
+    } else {
+      const topics = checkedTopics(saved.topicCounts, clean.lastPct, tallies[clean.attempts]);
+      if (topics) {
+        clean.topicCounts = topics;
+        clean.topicAttempt = clean.attempts;
+      }
+    }
+    if (Object.keys(rows).length) clean.topicHistory = rows;
     return clean;
   };
   const saveStats = (s) => writeSaved(LS.stats, JSON.stringify(s));
@@ -323,9 +350,17 @@
       clean.tallies = readTallies(rows, history, attempts);
       if (Object.keys(clean.tallies).length !== Object.keys(rows).length) return null;
     }
+    if (stats.topicAttempt !== undefined && (stats.topicAttempt !== attempts || !stats.topicCounts)) return null;
     if (stats.topicCounts !== undefined) {
       clean.topicCounts = checkedTopics(stats.topicCounts, lastPct, clean.tallies?.[attempts]);
       if (!clean.topicCounts) return null;
+      clean.topicAttempt = attempts;
+    }
+    if (stats.topicHistory !== undefined) {
+      const rows = stats.topicHistory;
+      if (!rows || typeof rows !== "object" || Array.isArray(rows)) return null;
+      clean.topicHistory = priorTopics(rows, clean);
+      if (Object.keys(clean.topicHistory).length !== Object.keys(rows).length) return null;
     }
     return clean;
   }
@@ -1381,16 +1416,25 @@
 
     // persist stats
     const st = loadStats();
-    const previous = st.topicCounts;
+    const earlier = st.topicHistory || {};
+    if (st.topicCounts) earlier[st.attempts] = st.topicCounts;
     const current = [...topics.values()];
-    if (graded) st.topicCounts = current;
-    else delete st.topicCounts;
     st.attempts = Math.min(Number.MAX_SAFE_INTEGER - 1, (st.attempts || 0) + 1);
     st.best = Math.max(st.best || 0, pct);
     st.worst = st.worst == null ? pct : Math.min(st.worst, pct);
     st.history = [...(st.history || []), pct].slice(-30);
     st.tallies = readTallies(st.tallies, st.history, st.attempts);
     st.tallies[st.attempts] = [correct, wrong, skip];
+    const previous = priorTopics(earlier, st);
+    if (Object.keys(previous).length) st.topicHistory = previous;
+    else delete st.topicHistory;
+    if (graded) {
+      st.topicCounts = current;
+      st.topicAttempt = st.attempts;
+    } else {
+      delete st.topicCounts;
+      delete st.topicAttempt;
+    }
     st.histAt = [...(st.histAt || []), Date.now()].slice(-30);
     st.lastPct = pct;
     // A second tab may have finished this quiz, even while the dialog was open.
@@ -1406,7 +1450,38 @@
     }
 
     showResults({ correct, wrong, skip, pct, passed });
-    renderTopicChanges(previous, current);
+    chooseComparison(previous, current, st);
+  }
+
+  function chooseComparison(previous, current, st) {
+    const select = $("topicBaseline");
+    const ids = Object.keys(previous).map(Number).sort((a, b) => b - a);
+    $("topicCompareRow").hidden = !current.length || !ids.length;
+    select.innerHTML = "";
+    const recent = st.attempts - 1;
+    const first = st.attempts - st.history.length + 1;
+    if (!previous[recent]) {
+      const placeholder = el("option");
+      placeholder.value = "";
+      placeholder.textContent = "Choose a graded attempt";
+      select.appendChild(placeholder);
+    }
+    for (const id of ids) {
+      const option = el("option");
+      option.value = String(id);
+      option.textContent = `Attempt #${id} · ${st.history[id - first]}%`;
+      select.appendChild(option);
+    }
+    select.value = previous[recent] ? String(recent) : "";
+    const show = () => {
+      const baseline = Object.hasOwn(previous, select.value) ? previous[select.value] : null;
+      renderTopicChanges(baseline, current);
+      if (!baseline && current.length && ids.length) {
+        $("topicDelta").textContent = "Choose a graded attempt to compare topics.";
+      }
+    };
+    select.onchange = show;
+    show();
   }
 
   function renderTopicChanges(previous, current) {

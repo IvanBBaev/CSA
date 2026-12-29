@@ -2135,3 +2135,78 @@ test("count review skips blanks and wraps from an overfilled question to an unde
   assert.equal(get("nextOpenBtn").disabled, false);
   assert.equal(get("nextOpenBtn").textContent, "Next unfinished");
 });
+
+test("compare a result with an earlier selected attempt without altering the history", async () => {
+  const bank = [{ ...single, topic: "Reports" }, { ...single, id: 12, text: "Which role?", topic: "Users and access" }];
+  const storage = new Map();
+  await finishTopics(storage, bank, { 11: ["B"] });
+  await finishTopics(storage, bank, { 12: ["A"] });
+  const third = await finishTopics(storage, bank, { 11: ["A"], 12: ["B"] });
+  const saved = storage.get(historyKey);
+  const select = third("topicBaseline");
+  assert.equal(third("topicCompareRow").hidden, false);
+  assert.deepEqual(select.children.map((o) => o.textContent), ["Attempt #2 · 0%", "Attempt #1 · 100%"]);
+  assert.equal(select.value, "2");
+  assert.match(third("topicDelta").textContent, /\+50\.0 percentage points/);
+  select.value = "1";
+  select.onchange();
+  assert.match(third("topicDelta").textContent, /−50\.0 percentage points/);
+  const row = third("topicChanges").children[0].children;
+  assert.deepEqual(row.map((cell) => cell.textContent), ["Reports", "1/1", "0/1", "−100.0"]);
+  assert.equal(storage.get(historyKey), saved);
+  const skipped = await finishTopics(storage, bank, {});
+  assert.equal(skipped("topicCompareRow").hidden, true);
+  const next = await finishTopics(storage, bank, { 12: ["B"] });
+  assert.equal(next("topicBaseline").value, "");
+  assert.equal(next("topicDetails").classList.contains("hidden"), true);
+  next("topicBaseline").value = "3";
+  next("topicBaseline").onchange();
+  assert.match(next("topicDelta").textContent, /\+50\.0 percentage points/);
+});
+
+test("topic history survives transfer and validates each lifetime number against its own tally", async () => {
+  const report = { topic: "Reports", correct: 7, attempted: 10 };
+  const history = {
+    attempts: 43, history: [70, 70], best: 70, worst: 70,
+    tallies: { 42: [7, 3, 0], 43: [14, 6, 0] },
+    topicHistory: { 42: [report] },
+    topicCounts: [{ ...report, correct: 14, attempted: 20 }], topicAttempt: 43,
+  };
+  const asFile = (changes) => JSON.stringify({ ...historyBackup, stats: { ...history, ...changes } });
+  const storage = new Map();
+  const get = await boot([single], storage);
+  assert.match(await importHistory(get, asFile({})), /History restored/);
+  const stored = storage.get(historyKey);
+  get.confirm = () => assert.fail("Invalid topics must not reach confirmation.");
+  for (const invalid of [
+    { topicHistory: [] }, { topicHistory: null }, { topicHistory: { 41: [report] } },
+    { topicHistory: { 43: history.topicCounts } }, { topicHistory: { 42: history.topicCounts } },
+    { topicAttempt: 42 }, { topicCounts: undefined },
+  ]) assert.match(await importHistory(get, asFile(invalid)), /valid CSA history/);
+  assert.equal(storage.get(historyKey), stored);
+  let link;
+  get("historyDownload").onclick = () => { link = get("historyDownload").href; };
+  get("historyExport").click();
+  const backup = JSON.parse(decodeURIComponent(link.split(",")[1]));
+  assert.deepEqual(backup.stats.topicHistory, history.topicHistory);
+  assert.equal(backup.stats.topicAttempt, 43);
+  const next = await finishTopics(storage, [single], { 11: ["B"] });
+  next("topicBaseline").value = "42";
+  next("topicBaseline").onchange();
+  assert.match(next("topicDelta").textContent, /\+30\.0 percentage points/);
+});
+
+test("rotation prunes the oldest topic rows and a legacy append cannot inherit the last breakdown", async () => {
+  const rows = [{ topic: "Reports", correct: 1, attempted: 1 }];
+  const history = {
+    attempts: 31, history: Array(30).fill(100), best: 100, worst: 100,
+    topicHistory: { 2: rows, 3: rows }, topicCounts: rows, topicAttempt: 30,
+  };
+  const storage = new Map([[historyKey, JSON.stringify(history)]]);
+  const next = await finishTopics(storage, [single], { 11: ["B"] });
+  assert.equal(next("topicBaseline").value, "");
+  assert.deepEqual(next("topicBaseline").children.map((option) => option.value), ["", "30", "3"]);
+  const latest = JSON.parse(storage.get(historyKey));
+  assert.deepEqual(Object.keys(latest.topicHistory), ["3", "30"]);
+  assert.equal(latest.topicAttempt, 32);
+});

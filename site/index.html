@@ -236,7 +236,11 @@
 
       <section id="topicComparison" class="card" aria-labelledby="topicsTitle">
         <h2 id="topicsTitle">What changed your score?</h2>
-        <p id="topicDelta"></p>
+        <div id="topicCompareRow" hidden>
+          <label for="topicBaseline">Compare with</label>
+          <select id="topicBaseline" aria-controls="topicDelta topicDetails"></select>
+        </div>
+        <p id="topicDelta" role="status"></p>
         <div id="topicDetails" class="hidden">
           <table aria-labelledby="topicsTitle" aria-describedby="topicExplanation">
             <thead>

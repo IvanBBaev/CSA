@@ -50,7 +50,9 @@ Run the offline scoring tests with `node --test --test-concurrency=1 tests/score
 
 ## Score changes by topic
 
-The results page compares two consecutive graded attempts. It sorts topics by
+By default the results page compares the current score with the previous
+attempt if both were graded. Use **Compare with** to pick an earlier attempt,
+including after a skipped quiz. The table sorts topics by
 the size of their contribution to the change, up or down. If reports contributed
 one correct answer out of four graded questions and then two out of five, their
 contribution rose from 25 to 40 percentage points, a gain of 15. A change in the
@@ -59,8 +61,9 @@ question counts once. Values are rounded for display only.
 
 A recognized topic label takes precedence. Otherwise the app estimates a study
 group from the question wording, with separate mixed and unclassified groups.
-They are local study aids. Only the most recent attempt's counts by topic are
-kept alongside the scores and included in a backup. Older histories still load.
+They are local study aids. Topic counts accompany up to 30 recent results in
+browser storage and score backups. Each breakdown is linked to its attempt
+number. Older histories still load.
 After restoring one without topic counts, finish two graded attempts to compare.
 
 ## Moving through the question overview
