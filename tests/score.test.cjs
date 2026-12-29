@@ -2828,3 +2828,20 @@ test("recheck the displayed attempt before deletion, even when Resume is unavail
   get("discardQuizBtn").click();
   assert.equal(storage.has(key), false);
 });
+
+test("holding Enter through Pause and Home cannot activate the newly focused button", async () => {
+  const get = await boot([single], new Map());
+  get("startBtn").click();
+  const enter = (id, repeat) => {
+    get(id).focus();
+    get.press("Enter", { repeat });
+  };
+  enter("pauseBtn", false);
+  enter("pauseHomeBtn", true);
+  assert.equal(get("screen-paused").classList.contains("hidden"), false);
+  enter("pauseHomeBtn", false);
+  enter("resumeBtn", true);
+  assert.equal(get("screen-start").classList.contains("hidden"), false);
+  enter("resumeBtn", false);
+  assert.equal(get("screen-quiz").classList.contains("hidden"), false);
+});

@@ -2109,18 +2109,19 @@
   }
 
   document.addEventListener("keydown", (e) => {
-    if (!S || S.finished || $("screen-quiz").classList.contains("hidden")) return;
     if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     const target = e.target;
+    // Focus can move onto a different action while Enter is still down.
+    if (e.key === "Enter" && target.closest?.("button, a[href], summary")) {
+      if (e.repeat) e.preventDefault();
+      return;
+    }
+    if (!S || S.finished || $("screen-quiz").classList.contains("hidden")) return;
     if (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
     if (e.key === "Escape" && !$("gridPanel").classList.contains("hidden")) {
       e.preventDefault();
       closeGrid();
       $("gridToggle").focus();
-      return;
-    }
-    if (e.key === "Enter" && target.closest?.("button, a[href], summary")) {
-      if (e.repeat) e.preventDefault();
       return;
     }
     const k = letterShortcut(e);
