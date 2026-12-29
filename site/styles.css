@@ -302,6 +302,9 @@ a { color: var(--blue); }
 .review-item:first-child { border-top: none; }
 #reviewList, #reviewTarget, .review-item, #verdict { scroll-margin-block-start: 6rem; }
 #reviewTarget { min-width: 0; }
+.practice-pick { font-size: .9rem; font-weight: 400; cursor: pointer; min-height: 44px; }
+.practice-pick input:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+#practiceSelection { font-size: .9rem; margin-block: .8rem .4rem; }
 #reviewList:focus-visible, #reviewJump :focus-visible, .review-item:focus-visible, #verdict:focus-visible {
   outline: 3px solid var(--text); outline-offset: 3px;
 }

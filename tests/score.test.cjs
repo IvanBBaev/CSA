@@ -2522,3 +2522,83 @@ test("a perfect unflagged attempt has no inactive review controls in the tab ord
   assert.equal(get("reviewList").onkeydown, null);
   assert.equal(get("reviewList")["aria-describedby"], undefined);
 });
+
+function practiceBox(entry) {
+  return entry.children[0].children[0].children[0];
+}
+
+test("a chosen practice set crosses sections in the original order, with fresh answers", async () => {
+  const bank = [single, { ...single, id: 22 }, { ...single, id: 23, image: "images/one.png", imageAlt: "Circle" }];
+  const answers = { 11: ["B"], 22: ["A"] };
+  const shuffleMap = { 23: [3, 0, 1, 2] };
+  const key = "csa.session";
+  const storage = new Map([[key, JSON.stringify({
+    mode: "exam", order: [23, 11, 22], answers, flagged: [11, 22], shuffleMap,
+  })]]);
+  const get = await boot(bank, storage);
+  const focused = get.focused;
+  get("resumeBtn").click();
+  get("finishBtn").click();
+  const prior = storage.get("csa.stats");
+  const list = get("reviewList");
+  const [wrong, skipped, correct] = list.children.map((card) => practiceBox(card.children[1]));
+  const button = get("practiceSelectionBtn");
+  assert.equal(button.disabled, true);
+  assert.match(wrong["aria-label"], /question 3 .*#22/);
+  function toggle(box) {
+    box.checked = !box.checked;
+    box.onchange();
+  }
+  toggle(correct);
+  assert.equal(button.disabled, false);
+  toggle(correct);
+  assert.equal(button.disabled, true);
+  toggle(wrong);
+  toggle(skipped);
+  assert.match(get("practiceSelection").textContent, /^2 questions/);
+  assert.match(get("reviewTarget").children[0].textContent, /Selected/);
+  let handled = false;
+  list.onkeydown({ key: "Escape", target: skipped, preventDefault() { handled = true; } });
+  assert.equal(handled, true);
+  assert.equal(focused(), get("reviewTarget"));
+  assert.equal(get("reviewTarget").value, "1");
+
+  const other = JSON.stringify({ mode: "exam", order: [22] });
+  storage.set(key, other);
+  get.confirm = () => false;
+  button.click();
+  assert.equal(storage.get(key), other);
+  assert.equal(skipped.checked, true);
+  get.confirm = () => true;
+  button.click();
+  const fresh = JSON.parse(storage.get(key));
+  assert.deepEqual(fresh.order, [23, 22]);
+  assert.deepEqual(fresh.answers, {});
+  assert.deepEqual(fresh.flagged, [22]);
+  assert.deepEqual(fresh.shuffleMap, shuffleMap);
+  assert.equal(fresh.mode, "practice");
+  assert.equal(fresh.elapsed, 0);
+  assert.equal(storage.get("csa.stats"), prior);
+  button.click();
+  assert.equal(JSON.parse(storage.get(key)).attemptId, fresh.attemptId);
+});
+
+test("practising selected answers from a copy cannot replace the local quiz", async () => {
+  const storage = new Map();
+  const { get, backup } = await pausedQuizFile(storage);
+  const original = storage.get("csa.session");
+  get("quizCopy").checked = true;
+  await importQuizFile(get, backup);
+  get("continueBtn").click();
+  get("finishBtn").click();
+  const first = get("reviewList").children.find((card) => card.children.length > 1);
+  const box = practiceBox(first.children[1]);
+  box.checked = true;
+  box.onchange();
+  get.confirm = () => assert.fail("This is an isolated copy");
+  get("practiceSelectionBtn").click();
+  assert.equal(get("screen-quiz").classList.contains("hidden"), false);
+  assert.equal(get("copyNotice").hidden, false);
+  assert.equal(storage.get("csa.session"), original);
+  assert.equal(storage.has("csa.stats"), false);
+});

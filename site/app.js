@@ -1739,7 +1739,11 @@
     $("reviewJump").classList.toggle("hidden", !entries.length);
     jump.disabled = !entries.length;
     target.disabled = !entries.length;
-    jump.onclick = list.onkeydown = null;
+    const practice = $("practiceSelectionBtn");
+    const count = $("practiceSelection");
+    practice.disabled = true;
+    practice.onclick = jump.onclick = list.onkeydown = null;
+    count.textContent = "No questions selected for practice.";
     list.removeAttribute("aria-describedby");
     if (!entries.length) return;
     list.setAttribute("aria-describedby", "reviewKeys");
@@ -1747,6 +1751,13 @@
     // position in the learner's shuffled attempt as well as its bank ID.
     const positions = new Map(S.order.map((id, i) => [id, i + 1]));
     const indexOf = new Map();
+    const selected = new Set();
+    const selectors = new Map();
+    practice.onclick = () => {
+      if (S !== attempt || !S.finished || !selected.size) return;
+      const ids = attempt.order.filter((id) => selected.has(id));
+      retryQuestions(ids, { keepOrder: true, mode: "practice" });
+    };
     entries.forEach(({ id, item, result }, index) => {
       const flag = S.flagged.has(id) ? " · Flagged" : "";
       const label = `Question ${positions.get(id)} · #${id} · ${result}${flag}`;
@@ -1754,6 +1765,24 @@
       option.value = String(index);
       option.textContent = label;
       target.appendChild(option);
+      const pick = el("label", "check-row practice-pick");
+      const box = el("input");
+      box.type = "checkbox";
+      box.setAttribute("aria-label", `Include question ${positions.get(id)} (#${id}) in practice`);
+      selectors.set(box, index);
+      box.onchange = () => {
+        if (S !== attempt || !S.finished) return;
+        if (box.checked) selected.add(id);
+        else selected.delete(id);
+        practice.disabled = !selected.size;
+        option.textContent = label + (box.checked ? " · Selected" : "");
+        count.textContent = selected.size
+          ? `${selected.size} question${selected.size === 1 ? "" : "s"} selected for practice.`
+          : "No questions selected for practice.";
+      };
+      pick.appendChild(box);
+      pick.appendChild(el("span", "", "Include in practice"));
+      item.children[0].appendChild(pick);
       item.tabIndex = -1;
       item.setAttribute("role", "group");
       item.setAttribute("aria-label", label);
@@ -1772,6 +1801,12 @@
     list.onkeydown = (event) => {
       if (S !== attempt || !S.finished || event.defaultPrevented || event.isComposing ||
           event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+      if (event.key === "Escape" && selectors.has(event.target)) {
+        event.preventDefault();
+        target.value = String(selectors.get(event.target));
+        target.focus();
+        return;
+      }
       // Let links and retry buttons within a review keep their native keys.
       const current = event.target === list ? -1 : indexOf.get(event.target);
       if (current === undefined) return;

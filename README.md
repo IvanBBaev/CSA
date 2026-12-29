@@ -265,6 +265,11 @@ and its original question ID. From **Review answers**, press **Down** to
 focus the first answer. **Up** and **Down** move between answers, **Home**
 and **End** jump to the ends, and **Escape** returns to the question picker.
 
+Use **Include in practice** to combine questions from different sections.
+Press **Escape** from a checkbox to return to the picker. **Practice selected
+questions** starts a fresh practice set in the original quiz order, keeping
+the flags and option order but clearing answers. A copy stays a copy.
+
 ## Review flagged questions
 
 Flag questions during a quiz to revisit them after grading. Incorrect and
