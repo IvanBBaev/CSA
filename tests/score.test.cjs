@@ -1834,3 +1834,64 @@ test("resume keeps an unanswered choice editable even when an old checked marker
   assert.deepEqual(current.answers, { 11: ["B"], 12: ["A"] });
   assert.deepEqual(current.revealed, [12, 11]);
 });
+
+test("answer counts stay on the original attempt and distinguish all skipped from all wrong", async () => {
+  const prior = {
+    attempts: 43, history: Array(30).fill(70), best: 100, worst: 0,
+    tallies: { 14: [7, 3, 0], 41: [9, 1, 0], 42: [7, 3, 2] },
+  };
+  const storage = new Map([[historyKey, JSON.stringify(prior)]]);
+  const get = await boot([single], storage);
+  assert.doesNotMatch(get("statHistory").innerHTML, /9 correct/);
+  get("startBtn").click();
+  get("finishBtn").click();
+  get("newBtn").click();
+  get("startBtn").click();
+  get("qOptions").children[0].click();
+  get("finishBtn").click();
+  get("newBtn").click();
+  assert.deepEqual(JSON.parse(storage.get(historyKey)).tallies, {
+    42: [7, 3, 2], 44: [0, 0, 1], 45: [0, 1, 0],
+  });
+  const html = get("statHistory").innerHTML;
+  assert.ok(html.includes('<th scope="col">Answers</th>'));
+  assert.ok(html.includes('<th scope="row">42</th><td>Not recorded</td><td>70%</td><td>Met</td><td>7 correct, 3 wrong, 2 skipped</td>'));
+  assert.ok(html.includes('<td>0%</td><td>None graded</td><td>0 correct, 0 wrong, 1 skipped</td>'));
+  assert.ok(html.includes('<td>0%</td><td>Below</td><td>0 correct, 1 wrong, 0 skipped</td>'));
+});
+
+test("restoring score counts is atomic and requires a matching attempt and percentage", async () => {
+  const storage = new Map();
+  const get = await boot([single], storage);
+  const withCounts = (tallies) => JSON.stringify({ ...historyBackup, stats: { ...scores, tallies } });
+  assert.match(await importHistory(get, withCounts({ 43: [7, 3, 2] })), /History restored/);
+  const before = storage.get(historyKey);
+  assert.deepEqual(JSON.parse(before).tallies, { 43: [7, 3, 2] });
+  get.confirm = () => assert.fail("Invalid counts must not prompt.");
+  for (const bad of [null, [], { 44: [7, 3, 0] }, { 43: [7, 3, -1] },
+    { 43: [7, 3, "2"] }, { 43: [6, 4, 0] }, { 43: [7, 3, 0, 1] }]) {
+    assert.match(await importHistory(get, withCounts(bad)), /valid CSA history/);
+    assert.equal(storage.get(historyKey), before);
+  }
+});
+
+test("the latest topic comparison and the score table must describe the same graded questions", async () => {
+  const withTopics = (correct, attempted) => ({
+    ...scores,
+    tallies: { 43: [7, 3, 2] },
+    topicCounts: [{ topic: "Reports", correct, attempted }],
+  });
+  const file = (stats) => JSON.stringify({ ...historyBackup, stats });
+  const storage = new Map();
+  const get = await boot([single], storage);
+  assert.match(await importHistory(get, file(withTopics(7, 10))), /History restored/);
+  const old = storage.get(historyKey);
+  get.confirm = () => assert.fail("Conflicting topic totals must not prompt.");
+  assert.match(await importHistory(get, file(withTopics(14, 20))), /valid CSA history/);
+  assert.equal(storage.get(historyKey), old);
+
+  storage.set(historyKey, JSON.stringify(withTopics(14, 20)));
+  const next = await finishTopics(storage, [single], { 11: ["B"] });
+  assert.match(next("topicDelta").textContent, /Complete another graded attempt/);
+  assert.deepEqual(JSON.parse(storage.get(historyKey)).tallies[43], [7, 3, 2]);
+});

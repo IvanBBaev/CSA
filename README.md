@@ -95,6 +95,11 @@ The chart uses the latest consecutive valid scores, up to 30. Dates are aligned
 with the most recent scores, including after a restore from an older browser.
 A damaged entry cannot stop grading. Backup imports still require valid data.
 
+For new attempts the table also lists correct, wrong and skipped answers.
+Only graded answers count towards the percentage. **None graded** means
+every question was skipped. History downloads include these counts when
+available. Older scores keep their original numbers and dates.
+
 ## Practice by topic
 
 On the results screen, choose a topic to retry its incorrect and skipped
