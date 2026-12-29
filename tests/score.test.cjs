@@ -3198,3 +3198,31 @@ test("adding missed questions by topic includes skips, keeps individual choices 
   assert.deepEqual(fresh.answers, {});
   assert.equal(storage.get("csa.stats"), prior);
 });
+
+test("a retry can stay out of history and leave the other tab's quiz alone through further retries", async () => {
+  const storage = new Map();
+  const get = await boot([single], storage);
+  get("startBtn").click();
+  get("finishBtn").click();
+  const score = storage.get("csa.stats");
+  assert.ok(score);
+  assert.equal(get("retryCopyOption").hidden, false);
+  assert.equal(get("retryCopy").checked, false);
+  const remote = JSON.stringify({ mode: "exam", order: [11] });
+  storage.set("csa.session", remote);
+  for (const first of [true, false]) {
+    get("retryCopy").checked = first;
+    get.confirm = () => assert.fail("a copy must never offer to overwrite a saved quiz");
+    get("retrySkippedBtn").click();
+    assert.equal(get("copyNotice").hidden, false);
+    assert.equal(get("screen-quiz").classList.contains("hidden"), false);
+    assert.equal(storage.get("csa.session"), remote);
+    get.confirm = () => true;
+    get("finishBtn").click();
+    assert.equal(get("retryCopyOption").hidden, true);
+    assert.equal(storage.get("csa.session"), remote);
+    assert.equal(storage.get("csa.stats"), score);
+  }
+  get("newBtn").click();
+  assert.equal(get("copyNotice").hidden, true);
+});

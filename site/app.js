@@ -1803,6 +1803,8 @@
   }
 
   function showResults({ correct, wrong, skip, pct, passed }) {
+    $("retryCopy").checked = false;
+    $("retryCopyOption").hidden = !!S.copyOnly;
     show("results");
     $("ring").style.setProperty("--p", pct);
     $("scorePct").textContent = pct + "%";
@@ -2106,7 +2108,13 @@
   }
 
   function retryQuestions(ids, { keepOrder = false, mode = S.mode } = {}) {
-    if (!S.copyOnly && !replaceQuiz()) return;
+    // A focused retry can stay out of the learner's score history even
+    // when the original attempt was saved. Copies never switch back.
+    const copyOnly = S.copyOnly || !!$("retryCopy").checked;
+    if (copyOnly) {
+      savedQuiz = attemptId = undefined;
+      clearQuizNotices();
+    } else if (!replaceQuiz()) return;
     const shuffleMap = {};
     if (keepOrder) {
       for (const id of ids) {
@@ -2114,7 +2122,7 @@
       }
     }
     S = {
-      copyOnly: S.copyOnly, mode, order: keepOrder ? ids : shuffle(ids), answers: {},
+      copyOnly, mode, order: keepOrder ? ids : shuffle(ids), answers: {},
       flagged: new Set(keepOrder ? ids.filter((id) => S.flagged.has(id)) : []),
       idx: 0, elapsed: 0, shuffleMap, finished: false, revealed: new Set(),
       showCounts: S.showCounts,

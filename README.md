@@ -304,6 +304,11 @@ Use **Include in practice** to combine questions from different sections.
 Choose a topic and **Add to practice** to include its incorrect and skipped
 questions from this attempt. Adding a group keeps any other selections.
 **Clear selection** resets the list without changing the grade.
+
+To practise without adding more scores to your history, choose **Keep retries
+in this tab** on the results screen before starting a retry. The original
+result stays as it was. Retry progress and scores stay in the tab, even on
+further retries. A quiz saved by another tab is left in place.
 When the answer itself has focus, press Space to toggle its checkbox without
 leaving the answer. You can move on with the arrow keys.
 Press **Escape** from a checkbox to return to the picker. **Practice selected
