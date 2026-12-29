@@ -2453,3 +2453,72 @@ test("returning home or navigating back cannot revive an earlier file selection"
   assert.equal(storage.has("csa.stats"), false);
   assert.equal(storage.get("csa.session"), current);
 });
+
+test("jumping through the review preserves attempt positions, flags and grades", async () => {
+  const bank = [single, { ...single, id: 22 }, { ...single, id: 23 }];
+  const answers = { 11: ["B"], 22: ["A"] };
+  const storage = new Map([["csa.session", JSON.stringify({
+    mode: "exam", order: [23, 11, 22], answers, flagged: [11, 22],
+  })]]);
+  const get = await boot(bank, storage);
+  const focused = get.focused;
+  get("resumeBtn").click();
+  get("finishBtn").click();
+  assert.equal(focused(), get("verdict"));
+  const scores = storage.get("csa.stats");
+  assert.ok(scores);
+  const list = get("reviewList");
+  const picker = get("reviewTarget");
+  const jump = get("reviewJumpBtn");
+  const [wrong, skipped, flagged] = list.children.map((card) => card.children[1]);
+  assert.deepEqual(picker.children.map((option) => option.textContent), [
+    "Question 3 · #22 · Incorrect · Flagged",
+    "Question 1 · #23 · Skipped",
+    "Question 2 · #11 · Correct · Flagged",
+  ]);
+  assert.equal(wrong["aria-label"], picker.children[0].textContent);
+  assert.equal(get("reviewJump").classList.contains("hidden"), false);
+  function key(key, overrides = {}) {
+    let handled = false;
+    list.onkeydown({ key, target: focused(), ...overrides, preventDefault() { handled = true; } });
+    return handled;
+  }
+  get("reviewBtn").click();
+  assert.equal(key("ArrowDown"), true);
+  assert.equal(focused(), wrong);
+  assert.equal(key("End", { ctrlKey: true }), false);
+  assert.equal(key("Escape", { target: wrong.children[0] }), false);
+  assert.equal(focused(), wrong);
+  picker.value = "1";
+  jump.click();
+  assert.equal(focused(), skipped);
+  assert.equal(key("End"), true);
+  assert.equal(focused(), flagged);
+  assert.equal(picker.value, "2");
+  assert.equal(key("ArrowUp"), true);
+  assert.equal(focused(), skipped);
+  assert.equal(key("Home"), true);
+  assert.equal(focused(), wrong);
+  assert.equal(key("Escape"), true);
+  assert.equal(focused(), picker);
+  assert.equal(picker.value, "0");
+  assert.equal(storage.get("csa.stats"), scores);
+  assert.equal(storage.has("csa.session"), false);
+  get("retrySkippedBtn").click();
+  const prior = focused();
+  jump.click();
+  assert.equal(focused(), prior);
+  assert.equal(key("End", { target: list }), false);
+});
+
+test("a perfect unflagged attempt has no inactive review controls in the tab order", async () => {
+  const get = await boot([single], new Map());
+  get("startBtn").click();
+  get("qOptions").children[1].click();
+  get("finishBtn").click();
+  assert.equal(get("reviewJump").classList.contains("hidden"), true);
+  assert.equal(get("reviewTarget").disabled, true);
+  assert.equal(get("reviewJumpBtn").disabled, true);
+  assert.equal(get("reviewList").onkeydown, null);
+  assert.equal(get("reviewList")["aria-describedby"], undefined);
+});

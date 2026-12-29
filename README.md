@@ -257,6 +257,14 @@ consider supporting its continued development — every tip is genuinely appreci
 [![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/ivanbbaev)
 [![Donate via Donatree](https://img.shields.io/badge/Donate-Donatree-22c55e?style=flat-square&logo=liberapay&logoColor=white)](https://donatr.ee/ivanbbaev/)
 
+## Navigate the review
+
+Choose **Jump to answer** and **Show answer** to go straight to an incorrect,
+skipped or flagged question. Each entry shows its position in that attempt
+and its original question ID. From **Review answers**, press **Down** to
+focus the first answer. **Up** and **Down** move between answers, **Home**
+and **End** jump to the ends, and **Escape** returns to the question picker.
+
 ## Review flagged questions
 
 Flag questions during a quiz to revisit them after grading. Incorrect and

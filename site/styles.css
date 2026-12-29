@@ -300,6 +300,11 @@ a { color: var(--blue); }
 .verdict { font-size: 18px; font-weight: 800; margin: 4px 0 2px; }
 .review-item { border-top: 1px solid var(--border); padding: 14px 0; }
 .review-item:first-child { border-top: none; }
+#reviewList, #reviewTarget, .review-item, #verdict { scroll-margin-block-start: 6rem; }
+#reviewTarget { min-width: 0; }
+#reviewList:focus-visible, #reviewJump :focus-visible, .review-item:focus-visible, #verdict:focus-visible {
+  outline: 3px solid var(--text); outline-offset: 3px;
+}
 .review-q { font-weight: 600; margin-bottom: 6px; }
 .review-image-link { display: inline-block; padding: 8px 0; color: var(--text); text-underline-offset: 3px; }
 .review-image-link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

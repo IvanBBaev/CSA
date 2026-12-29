@@ -1665,11 +1665,18 @@
       `conic-gradient(${color} calc(var(--p)*1%), var(--bg-elev2) 0)`;
 
     buildReview();
+    $("verdict").focus();
   }
 
   function buildReview() {
     const list = $("reviewList");
     list.innerHTML = "";
+    const entries = [];
+    function appendAnswer(card, id, result) {
+      const item = reviewItem(qById(id));
+      card.appendChild(item);
+      entries.push({ id, item, result });
+    }
     const wrongs = S.order.filter((id) => gradeOne(qById(id)) === "wrong");
     const skips = S.order.filter((id) => gradeOne(qById(id)) === "skip");
     const flagged = S.order.filter((id) => S.flagged.has(id));
@@ -1699,13 +1706,13 @@
     if (wrongs.length) {
       const card = el("div", "card");
       card.appendChild(el("div", "section-title", `✗ Incorrect (${wrongs.length})`));
-      wrongs.forEach((id) => card.appendChild(reviewItem(qById(id))));
+      wrongs.forEach((id) => appendAnswer(card, id, "Incorrect"));
       list.appendChild(card);
     }
     if (skips.length) {
       const card = el("div", "card");
       card.appendChild(el("div", "section-title", `– Skipped / unanswered (${skips.length})`));
-      skips.forEach((id) => card.appendChild(reviewItem(qById(id))));
+      skips.forEach((id) => appendAnswer(card, id, "Skipped"));
       list.appendChild(card);
     }
     if (!wrongs.length && !skips.length) {
@@ -1718,9 +1725,66 @@
     if (correctFlags.length) {
       const card = el("div", "card");
       card.appendChild(el("div", "section-title", `Flagged and correct (${correctFlags.length})`));
-      correctFlags.forEach((id) => card.appendChild(reviewItem(qById(id))));
+      correctFlags.forEach((id) => appendAnswer(card, id, "Correct"));
       list.appendChild(card);
     }
+    connectReview(list, entries);
+  }
+
+  function connectReview(list, entries) {
+    const attempt = S;
+    const target = $("reviewTarget");
+    const jump = $("reviewJumpBtn");
+    target.innerHTML = "";
+    $("reviewJump").classList.toggle("hidden", !entries.length);
+    jump.disabled = !entries.length;
+    target.disabled = !entries.length;
+    jump.onclick = list.onkeydown = null;
+    list.removeAttribute("aria-describedby");
+    if (!entries.length) return;
+    list.setAttribute("aria-describedby", "reviewKeys");
+    // Match the sections on screen, but identify each question by its
+    // position in the learner's shuffled attempt as well as its bank ID.
+    const positions = new Map(S.order.map((id, i) => [id, i + 1]));
+    const indexOf = new Map();
+    entries.forEach(({ id, item, result }, index) => {
+      const flag = S.flagged.has(id) ? " · Flagged" : "";
+      const label = `Question ${positions.get(id)} · #${id} · ${result}${flag}`;
+      const option = el("option");
+      option.value = String(index);
+      option.textContent = label;
+      target.appendChild(option);
+      item.tabIndex = -1;
+      item.setAttribute("role", "group");
+      item.setAttribute("aria-label", label);
+      item.setAttribute("aria-describedby", "reviewKeys");
+      indexOf.set(item, index);
+    });
+    target.value = "0";
+    function visit(index) {
+      if (S !== attempt || !S.finished || !entries[index]) return;
+      const { item } = entries[index];
+      target.value = String(index);
+      item.focus({ preventScroll: true });
+      item.scrollIntoView({ block: "start" });
+    }
+    jump.onclick = () => visit(Number(target.value));
+    list.onkeydown = (event) => {
+      if (S !== attempt || !S.finished || event.defaultPrevented || event.isComposing ||
+          event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+      // Let links and retry buttons within a review keep their native keys.
+      const current = event.target === list ? -1 : indexOf.get(event.target);
+      if (current === undefined) return;
+      switch (event.key) {
+        case "ArrowDown": visit(Math.min(entries.length - 1, current + 1)); break;
+        case "ArrowUp": visit(Math.max(0, current - 1)); break;
+        case "Home": visit(0); break;
+        case "End": visit(entries.length - 1); break;
+        case "Escape": target.focus(); break;
+        default: return;
+      }
+      event.preventDefault();
+    };
   }
 
   function reviewItem(q) {
@@ -1810,7 +1874,7 @@
   };
   $("reviewBtn").onclick = () => {
     $("reviewList").focus({ preventScroll: true });
-    $("reviewList").scrollIntoView({ behavior: "smooth" });
+    $("reviewList").scrollIntoView({ block: "start" });
   };
   $("newBtn").onclick = () => { S = null; refreshStartStats(); show("start"); };
 

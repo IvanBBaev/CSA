@@ -242,7 +242,7 @@
         <div class="score-ring">
           <div class="ring" id="ring"><div class="inner"><div><div class="pct" id="scorePct">0%</div><div class="pl">Score</div></div></div></div>
           <div class="result-stats">
-            <div class="verdict" id="verdict"></div>
+            <div class="verdict" id="verdict" tabindex="-1" aria-describedby="scorePct"></div>
             <div style="width:100%"></div>
             <div class="stat"><div class="n tag-ok" id="rCorrect">0</div><div class="l">Correct</div></div>
             <div class="stat"><div class="n tag-no" id="rWrong">0</div><div class="l">Wrong</div></div>
@@ -291,6 +291,14 @@
             the contributions even if topic accuracy stays the same.</p>
         </div>
       </section>
+      <div id="reviewJump" class="card hidden">
+        <div class="check-row shortcut-choice">
+          <label for="reviewTarget">Jump to answer</label>
+          <select id="reviewTarget" aria-describedby="reviewKeys"></select>
+          <button type="button" class="btn-ghost" id="reviewJumpBtn">Show answer</button>
+        </div>
+        <p id="reviewKeys" class="muted">On an answer, use ↑ or ↓ to move, Home or End to jump, and Escape to return to the list of questions.</p>
+      </div>
       <section id="reviewList" tabindex="-1" aria-label="Answer review"></section>
     </section>
   </main>
