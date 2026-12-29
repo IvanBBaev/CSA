@@ -699,3 +699,18 @@ test("review includes correct flags once and retries only flagged image and text
   assert.equal(retry.disabled, true);
   assert.equal(retry.classList.contains("hidden"), true);
 });
+
+test("restoring never overwrites a score written while the confirmation was open", async () => {
+  const storage = new Map();
+  const get = await boot([single], storage);
+  const recent = JSON.stringify({ ...scores, attempts: 44 });
+  let prompts = 0;
+  get.confirm = () => {
+    prompts++;
+    storage.set(historyKey, recent);
+    return true;
+  };
+  assert.match(await importHistory(get, JSON.stringify(historyBackup)), /scores changed/);
+  assert.equal(prompts, 1);
+  assert.equal(storage.get(historyKey), recent);
+});
