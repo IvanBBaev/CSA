@@ -62,6 +62,13 @@ They are local study aids. Only the most recent attempt's counts by topic are
 kept alongside the scores and included in a backup. Older histories still load.
 After restoring one without topic counts, finish two graded attempts to compare.
 
+## Using more than one tab
+
+The browser keeps one resumable quiz. If another tab changes or finishes it,
+the older tab stops saving progress. You can finish there for a score, or go
+home to resume the saved quiz. Starting over or retrying missed questions
+asks before replacing a saved attempt.
+
 ## Limited browser storage
 
 If browser storage is blocked or full, keep the tab open. You can finish and

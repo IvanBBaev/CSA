@@ -74,7 +74,7 @@ async function boot(bank, storage) {
     removeItem: (key) => storage.delete(key),
   };
   app.runInNewContext({
-    document, localStorage, window: { addEventListener() {}, scrollTo() {} },
+    document, localStorage, window: { addEventListener(type, fn) { get["on" + type] = fn; }, scrollTo() {} },
     fetch: async () => ({ json: async () => bank }),
     confirm: (message) => get.confirm?.(message) ?? true,
     setInterval(callback) { get.tick = callback; return 1; }, clearInterval() {},
@@ -552,4 +552,57 @@ test("a score quota failure leaves the results visible and still clears the pers
   assert.equal(storage.has("csa.session"), false);
   get("newBtn").click();
   assert.equal(get("statAttempts").textContent, 1);
+});
+
+test("an older tab can finish without overwriting or deleting newer saved answers", async () => {
+  const storage = new Map();
+  const first = await boot([single], storage);
+  first("startBtn").click();
+  const second = await boot([single], storage);
+  second("resumeBtn").click();
+  second("flagBtn").click();
+  const newer = storage.get("csa.session");
+  assert.deepEqual(JSON.parse(newer).flagged, [11]);
+  for (let i = 0; i < 5; i++) first.tick();
+  assert.equal(first("sessionNotice").hidden, false);
+  first("qOptions").children[0].click();
+  first.onbeforeunload();
+  assert.equal(storage.get("csa.session"), newer);
+  first("finishBtn").click();
+  assert.equal(first("rWrong").textContent, 1);
+  first.confirm = () => false;
+  first("retryWrongBtn").click();
+  assert.equal(first("screen-results").classList.contains("hidden"), false);
+  first("newBtn").click();
+  first("startBtn").click();
+  assert.equal(storage.get("csa.session"), newer);
+  first("resumeBtn").click();
+  assert.equal(first("sessionNotice").hidden, true);
+  assert.equal(first("flagBtn")["aria-pressed"], "true");
+  first("flagBtn").click();
+  assert.deepEqual(JSON.parse(storage.get("csa.session")).flagged, []);
+});
+
+test("finishing in another tab prevents resurrection on home, unload or a later timer tick", async () => {
+  const storage = new Map();
+  const first = await boot([single], storage);
+  first("startBtn").click();
+  const second = await boot([single], storage);
+  second("resumeBtn").click();
+  second("finishBtn").click();
+  assert.equal(storage.has("csa.session"), false);
+  first.onstorage({ key: "csa.session" });
+  assert.equal(first("sessionNotice").hidden, false);
+  for (let i = 0; i < 5; i++) first.tick();
+  first("homeBrand").click();
+  first.tick();
+  first.onbeforeunload();
+  assert.equal(storage.has("csa.session"), false);
+  second("newBtn").click();
+  second("startBtn").click();
+  const next = storage.get("csa.session");
+  first.onstorage({ key: "csa.session" });
+  assert.equal(first("resumeRow").classList.contains("hidden"), false);
+  first.onbeforeunload();
+  assert.equal(storage.get("csa.session"), next);
 });
