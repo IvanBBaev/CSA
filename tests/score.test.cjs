@@ -2778,3 +2778,53 @@ test("changes to the bank are applied to a copy only, with a stale snapshot guar
   assert.notEqual(copy.revisions[0], saved.revisions[0]);
   assert.equal(storage.get("csa.session"), newer);
 });
+
+test("discard the displayed quiz only, preserving results, preferences and other sites' keys", async () => {
+  const storage = new Map();
+  const { get } = await pausedQuizFile(storage);
+  const original = storage.get("csa.session");
+  assert.equal(get("discardQuizBtn").hidden, false);
+  storage.set("csa.stats", JSON.stringify({ history: [80], attempts: 1 }));
+  storage.set("csa.theme", "light");
+  storage.set("other.session", "unrelated");
+  const keep = new Map(storage);
+  keep.delete("csa.session");
+  get.confirm = () => false;
+  get("discardQuizBtn").click();
+  assert.equal(storage.get("csa.session"), original);
+  get.confirm = () => true;
+  get("discardQuizBtn").click();
+  assert.deepEqual(storage, keep);
+  assert.equal(get("discardQuizBtn").hidden, true);
+  assert.equal(get("resumeRow").classList.contains("hidden"), true);
+  assert.match(get("storageStatus").textContent, /scores are unchanged/);
+});
+
+test("recheck the displayed attempt before deletion, even when Resume is unavailable", async () => {
+  const storage = new Map();
+  const { get } = await pausedQuizFile(storage);
+  const key = "csa.session";
+  const saved = storage.get(key);
+  storage.set(key, "unreadable");
+  get.confirm = () => true;
+  get("discardQuizBtn").click();
+  assert.equal(storage.get(key), "unreadable");
+  assert.equal(get("resumeRow").classList.contains("hidden"), true);
+  assert.match(get("discardQuizBtn").textContent, /unusable/);
+  assert.match(get("storageStatus").textContent, /changed/);
+  get.confirm = () => { storage.set(key, saved); return true; };
+  get("discardQuizBtn").click();
+  assert.equal(storage.get(key), saved);
+  assert.equal(get("resumeRow").classList.contains("hidden"), false);
+  get.confirm = () => true;
+  storage.delete = () => { throw new Error("storage blocked"); };
+  get("discardQuizBtn").click();
+  assert.equal(storage.get(key), saved);
+  assert.match(get("storageStatus").textContent, /Could not remove/);
+  delete storage.delete;
+  storage.set(key, "");
+  get("discardQuizBtn").click();
+  assert.equal(storage.get(key), "");
+  get("discardQuizBtn").click();
+  assert.equal(storage.has(key), false);
+});

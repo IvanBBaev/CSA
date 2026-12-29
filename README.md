@@ -140,6 +140,11 @@ While a file is opening, **Cancel quiz import** or **Cancel history import**
 lets you choose another file immediately. Leaving the start screen also
 cancels the pending import. A late file cannot replace your selection.
 
+**Discard saved quiz** removes the saved attempt in this browser after
+confirmation. Scores and preferences stay intact. If a quiz can no longer
+be opened, choose **Remove unusable saved quiz**. When the quiz is saved
+only in this tab, resolve the storage warning first.
+
 Use **Open saved quiz as a copy** beside Resume to try a different answer
 without changing the original attempt. The copy opens paused, with the
 same order, flags and elapsed time. Updates to questions affect only the

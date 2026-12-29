@@ -526,6 +526,7 @@
   // Timers and unload handlers from an older tab must not revive a finished
   // quiz or erase answers that a different tab has since saved.
   let savedQuiz;
+  let listedQuiz = null;
   let attemptId;
   const validAttempt = (id) => typeof id === "string" && /^\d{1,10}-\d{1,10}$/.test(id);
   function storedAttempt(raw, field) {
@@ -884,7 +885,11 @@
     $("statAttempts").textContent = st.attempts || 0;
     renderHistory(st.history, st.histAt, st.attempts, st.tallies);
     showPastTopics(st);
-    const sess = peekSession();
+    listedQuiz = readSaved(LS.session);
+    const sess = peekSession(listedQuiz);
+    const discard = $("discardQuizBtn");
+    discard.hidden = listedQuiz === null || temporary.has(LS.session);
+    discard.textContent = sess ? "Discard saved quiz" : "Remove unusable saved quiz";
     if (sess) {
       const { answered, mismatch } = progress(sess);
       $("statResume").textContent = `${answered}/${sess.order.length}` + (mismatch ? ` · ${mismatch} to check` : "");
@@ -1979,6 +1984,31 @@
   $("startBtn").onclick = () => startSession(null);
   $("resumeBtn").onclick = () => resumeQuiz(false);
   $("resumeCopyBtn").onclick = () => resumeQuiz(true);
+  $("discardQuizBtn").onclick = () => {
+    const visible = listedQuiz;
+    if (S || !BANK.length || visible === null || temporary.has(LS.session) ||
+        $("screen-start").classList.contains("hidden")) return;
+    if (!confirm("Discard the saved quiz in this browser? This cannot be undone. Your scores will stay.")) return;
+    if (S) return;
+    let message;
+    try {
+      // A storage event can update the row while the prompt is open, or arrive late.
+      if (temporary.has(LS.session) || visible !== listedQuiz || localStorage.getItem(LS.session) !== visible) {
+        message = "The saved quiz changed. Review it before trying again.";
+      } else {
+        localStorage.removeItem(LS.session);
+        recent.set(LS.session, null);
+        message = "Saved quiz removed. Your scores are unchanged.";
+      }
+    } catch {
+      message = "Could not remove the saved quiz. Check browser storage and try again.";
+    }
+    refreshStartStats();
+    const status = $("storageStatus");
+    status.textContent = message;
+    status.hidden = false;
+    status.focus();
+  };
   function resumeQuiz(copyOnly) {
     if (S || $("screen-start").classList.contains("hidden")) return;
     const raw = readSaved(LS.session);
