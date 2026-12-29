@@ -49,6 +49,31 @@
       </div>
 
       <div class="history hidden" id="statHistory"></div>
+      <details class="history-backup" id="pastTopics" hidden>
+        <summary>Compare two graded attempts</summary>
+        <label for="pastLater">Later attempt</label>
+        <select id="pastLater" aria-controls="pastEarlier pastTopicDelta pastTopicDetails"></select>
+        <label for="pastEarlier">Earlier attempt</label>
+        <select id="pastEarlier" aria-controls="pastTopicDelta pastTopicDetails"></select>
+        <p id="pastTopicDelta" role="status"></p>
+        <div id="pastTopicDetails" class="hidden">
+          <table aria-describedby="pastTopicExplanation">
+            <caption>Score change by topic</caption>
+            <thead>
+              <tr>
+                <th scope="col">Topic</th>
+                <th scope="col">Earlier</th>
+                <th scope="col">Later</th>
+                <th scope="col">Change</th>
+              </tr>
+            </thead>
+            <tbody id="pastTopicChanges"></tbody>
+          </table>
+          <p id="pastTopicExplanation">Fractions show correct answers out of graded answers.
+            Change measures each estimated topic’s contribution to the overall score in percentage points.
+            Different question mixes can affect the comparison.</p>
+        </div>
+      </details>
       <details class="history-backup">
         <summary>Back up or restore scores</summary>
         <p>Save your last 30 scores and lifetime stats. Restoring replaces

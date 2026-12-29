@@ -775,6 +775,7 @@
     $("statWorst").textContent = st.worst != null ? st.worst + "%" : "–";
     $("statAttempts").textContent = st.attempts || 0;
     renderHistory(st.history, st.histAt, st.attempts, st.tallies);
+    showPastTopics(st);
     const sess = peekSession();
     if (sess) {
       const { answered, mismatch } = progress(sess);
@@ -1460,6 +1461,45 @@
     chooseComparison(previous, current, st);
   }
 
+  function showPastTopics(st) {
+    const panel = $("pastTopics");
+    const later = $("pastLater"), earlier = $("pastEarlier");
+    const topics = { ...st.topicHistory };
+    if (st.topicCounts) topics[st.attempts] = st.topicCounts;
+    const ids = Object.keys(topics).map(Number).sort((a, b) => b - a);
+    panel.hidden = ids.length < 2;
+    if (panel.hidden) {
+      panel.open = false;
+      later.onchange = earlier.onchange = null;
+      later.innerHTML = earlier.innerHTML = "";
+      $("pastTopicChanges").innerHTML = "";
+      $("pastTopicDelta").textContent = "";
+      $("pastTopicDetails").classList.add("hidden");
+      return;
+    }
+    const first = st.attempts - st.history.length + 1;
+    const populate = (select, choices) => {
+      const current = panel.open ? Number(select.value) : 0;
+      select.innerHTML = "";
+      for (const id of choices) {
+        const option = el("option");
+        option.value = String(id);
+        option.textContent = `Attempt #${id} · ${st.history[id - first]}%`;
+        select.appendChild(option);
+      }
+      select.value = String(choices.includes(current) ? current : choices[0]);
+    };
+    const compare = () => renderTopicChanges(topics[earlier.value], topics[later.value], "pastTopic");
+    const update = () => {
+      populate(earlier, ids.filter((id) => id < Number(later.value)));
+      compare();
+    };
+    populate(later, ids.slice(0, -1));
+    earlier.onchange = compare;
+    later.onchange = update;
+    update();
+  }
+
   function chooseComparison(previous, current, st) {
     const select = $("topicBaseline");
     const ids = Object.keys(previous).map(Number).sort((a, b) => b - a);
@@ -1491,11 +1531,11 @@
     show();
   }
 
-  function renderTopicChanges(previous, current) {
-    const body = $("topicChanges");
+  function renderTopicChanges(previous, current, prefix = "topic") {
+    const body = $(prefix + "Changes");
     body.innerHTML = "";
-    const details = $("topicDetails");
-    const summary = $("topicDelta");
+    const details = $(prefix + "Details");
+    const summary = $(prefix + "Delta");
     details.classList.add("hidden");
     if (!current.length) {
       summary.textContent = "No questions were attempted. There is no score to compare.";

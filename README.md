@@ -50,6 +50,11 @@ Run the offline scoring tests with `node --test --test-concurrency=1 tests/score
 
 ## Score changes by topic
 
+From the start screen, open **Compare two graded attempts** to compare saved
+scores without taking another quiz. Pick the later attempt first. The earlier
+list includes only older attempts with recorded topic counts. Quizzes with no
+graded answers stay in the score table and never supply a comparison baseline.
+
 By default the results page compares the current score with the previous
 attempt if both were graded. Use **Compare with** to pick an earlier attempt,
 including after a skipped quiz. The table sorts topics by

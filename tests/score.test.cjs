@@ -2236,3 +2236,60 @@ for (const changed of ["session", "stats"]) {
     assert.equal(storage.get(stats), changed === "stats" ? replacement : undefined);
   });
 }
+
+test("compare any two earlier graded attempts from home across intervening and trailing skips", async () => {
+  const storage = new Map();
+  const bank = [{ ...single, topic: "Reports" }];
+  for (const answers of [{ 11: ["B"] }, {}, { 11: ["A"] }, { 11: ["B"] }, {}]) {
+    await finishTopics(storage, bank, answers);
+  }
+  const original = storage.get(historyKey);
+  const get = await boot(bank, storage);
+  assert.equal(get("pastTopics").hidden, false);
+  get("pastTopics").open = true;
+  const earlier = get("pastEarlier"), later = get("pastLater");
+  const values = (select) => select.children.map((o) => o.value);
+  assert.deepEqual(values(later), ["4", "3"]);
+  assert.deepEqual(values(earlier), ["3", "1"]);
+  assert.equal(later.value, "4");
+  assert.equal(earlier.value, "3");
+  assert.match(get("pastTopicDelta").textContent, /\+100\.0 percentage points/);
+  earlier.value = "1";
+  earlier.onchange();
+  assert.match(get("pastTopicDelta").textContent, /of 0\.0 percentage points/);
+  later.value = "3";
+  later.onchange();
+  assert.deepEqual(values(earlier), ["1"]);
+  assert.deepEqual(get("pastTopicChanges").children[0].children.map((c) => c.textContent),
+    ["Reports", "1/1", "0/1", "−100.0"]);
+  get.onstorage({ key: historyKey });
+  assert.equal(later.value, "3");
+  assert.equal(storage.get(historyKey), original);
+  assert.equal(storage.has("csa.session"), false);
+
+  storage.delete(historyKey);
+  get.onstorage({ key: historyKey });
+  assert.equal(get("pastTopics").hidden, true);
+  assert.equal(get("pastTopics").open, false);
+  assert.equal(get("pastTopicChanges").children.length, 0);
+  assert.equal(get("pastTopicDelta").textContent, "");
+  assert.equal(earlier.onchange, null);
+  assert.equal(later.children.length, 0);
+});
+
+test("only numerically matched topic rows qualify for the history comparison", async () => {
+  const report = { topic: "Reports", correct: 1, attempted: 2 };
+  const stats = {
+    attempts: 43, history: [0, 50, 50], topicCounts: [report], topicAttempt: 43,
+    topicHistory: { 41: [report], 42: [report] }, tallies: { 42: [2, 2, 1] },
+  };
+  const storage = new Map([[historyKey, JSON.stringify(stats)]]);
+  const get = await boot([single], storage);
+  assert.equal(get("pastTopics").hidden, true);
+  stats.tallies[42] = [1, 1, 3];
+  storage.set(historyKey, JSON.stringify(stats));
+  get.onstorage({ key: historyKey });
+  assert.equal(get("pastTopics").hidden, false);
+  assert.equal(get("pastEarlier").value, "42");
+  assert.equal(get("pastLater").value, "43");
+});
