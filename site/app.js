@@ -245,7 +245,7 @@
   // each option with its own verdict before ignoring the lettering order.
   function duplicateKey(q) {
     const choices = q.options.map((option) =>
-      JSON.stringify([option.text.trim(), q.correct.includes(option.letter)])
+      JSON.stringify([displayedLabel(option.text), q.correct.includes(option.letter)])
     ).sort();
     return JSON.stringify([normKey(q), q.type, choices, q.image, q.imageAlt]);
   }

@@ -119,7 +119,8 @@ available. Older scores keep their original numbers and dates.
 **Remove duplicate questions** keeps a repeated prompt when its choices
 or the correct answers differ. It also keeps questions with different
 illustrations or alternative text. Changing only the option order does
-not create a new question. The first matching copy stays in the pool.
+not create a new question. Line breaks and repeated spaces in choice labels count as a single
+space. Letter case still matters. The first matching copy stays in the pool.
 
 Choose **Study topic** before starting to use one of the groups shown in
 results. The count updates with the other filters before the question limit

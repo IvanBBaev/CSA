@@ -3230,3 +3230,16 @@ test("a retry can stay out of history and leave the other tab's quiz alone throu
   get("newBtn").click();
   assert.equal(get("copyNotice").hidden, true);
 });
+
+test("duplicate removal compares the labels learners see, preserving case", async () => {
+  const withLabel = (id, text) => ({
+    ...single, id, options: options.map((o) => o.letter === "B" ? { ...o, text } : o),
+  });
+  const storage = new Map();
+  const get = await boot([single, withLabel(21, "Shape \t\n B"), withLabel(22, "Shape b")], storage);
+  get("dedupe").checked = true;
+  get("dedupe").onchange();
+  assert.equal(get("topicPool").textContent, "2 matching questions");
+  get("startBtn").click();
+  assert.deepEqual(JSON.parse(storage.get("csa.session")).order, [11, 22]);
+});
