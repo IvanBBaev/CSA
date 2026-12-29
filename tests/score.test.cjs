@@ -3149,3 +3149,52 @@ test("identical option labels cannot be graded differently, but case can be sign
     assert.equal(get("bankLoading").classList.contains("hidden"), !invalid);
   }
 });
+
+test("adding missed questions by topic includes skips, keeps individual choices and excludes correct answers", async () => {
+  const topic = "Automation";
+  const bank = [
+    { ...single, topic }, { ...single, id: 22, topic },
+    { ...single, id: 23 }, { ...single, id: 24, topic },
+  ];
+  const answers = { 11: ["B"], 22: ["A"] };
+  const key = "csa.session";
+  const storage = new Map([[key, JSON.stringify({
+    mode: "exam", order: [23, 11, 24, 22], answers, flagged: [11, 22], shuffleMap: {},
+  })]]);
+  const get = await boot(bank, storage);
+  const focused = get.focused;
+  get("resumeBtn").click();
+  get("finishBtn").click();
+  const prior = storage.get("csa.stats");
+  const groups = get("practiceGroupChoice");
+  const add = get("practiceGroupBtn");
+  const clear = get("practiceClearBtn");
+  assert.equal(groups.children.length, 2);
+  assert.equal(groups.children[0].textContent, "Automation (2)");
+  const [wrong, skipped, correct] = get("reviewList").children;
+  const other = practiceBox(skipped.children[1]);
+  other.checked = true;
+  other.onchange();
+  groups.value = "Automation";
+  add.click();
+  add.click();
+  assert.match(get("practiceSelection").textContent, /^3 questions/);
+  assert.equal(practiceBox(wrong.children[1]).checked, true);
+  assert.equal(practiceBox(skipped.children[2]).checked, true);
+  assert.equal(!!practiceBox(correct.children[1]).checked, false);
+  assert.equal(other.checked, true);
+  clear.click();
+  assert.equal(other.checked, false);
+  assert.equal(focused(), get("reviewTarget"));
+  assert.equal(clear.disabled, true);
+  assert.equal(get("practiceSelectionBtn").disabled, true);
+  assert.doesNotMatch(get("reviewTarget").children[0].textContent, /Selected/);
+  add.click();
+  get("practiceSelectionBtn").click();
+  const fresh = JSON.parse(storage.get(key));
+  assert.equal(fresh.mode, "practice");
+  assert.deepEqual(fresh.order, [24, 22]);
+  assert.deepEqual(fresh.flagged, [22]);
+  assert.deepEqual(fresh.answers, {});
+  assert.equal(storage.get("csa.stats"), prior);
+});

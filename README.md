@@ -301,6 +301,9 @@ answer and keeps your earlier practice selections. Flagged answers appear
 only once.
 
 Use **Include in practice** to combine questions from different sections.
+Choose a topic and **Add to practice** to include its incorrect and skipped
+questions from this attempt. Adding a group keeps any other selections.
+**Clear selection** resets the list without changing the grade.
 When the answer itself has focus, press Space to toggle its checkbox without
 leaving the answer. You can move on with the arrow keys.
 Press **Escape** from a checkbox to return to the picker. **Practice selected

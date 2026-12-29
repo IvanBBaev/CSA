@@ -1915,6 +1915,13 @@
     target.disabled = !entries.length;
     const practice = $("practiceSelectionBtn");
     const count = $("practiceSelection");
+    const clear = $("practiceClearBtn");
+    const group = $("practiceGroupChoice");
+    const add = $("practiceGroupBtn");
+    group.innerHTML = "";
+    $("practiceGroup").classList.add("hidden");
+    clear.onclick = add.onclick = null;
+    clear.disabled = add.disabled = group.disabled = true;
     practice.disabled = true;
     practice.onclick = jump.onclick = list.onkeydown = null;
     count.textContent = "No questions selected for practice.";
@@ -1927,6 +1934,25 @@
     const reviewItems = new Map();
     const selected = new Set();
     const selectors = new Map();
+    const choices = new Map();
+    const groups = new Map();
+    function showSelection() {
+      practice.disabled = clear.disabled = !selected.size;
+      count.textContent = selected.size
+        ? `${selected.size} question${selected.size === 1 ? "" : "s"} selected for practice.`
+        : "No questions selected for practice.";
+    }
+    function changeSelection(ids, checked) {
+      if (S !== attempt || !S.finished || !ids) return;
+      for (const id of ids) choices.get(id)(checked);
+      showSelection();
+    }
+    clear.onclick = () => {
+      if (S !== attempt || !S.finished || !selected.size) return;
+      changeSelection(selected, false);
+      target.focus();
+    };
+    add.onclick = () => changeSelection(groups.get(group.value), true);
     practice.onclick = () => {
       if (S !== attempt || !S.finished || !selected.size) return;
       const ids = attempt.order.filter((id) => selected.has(id));
@@ -1944,17 +1970,19 @@
       box.type = "checkbox";
       box.setAttribute("aria-label", `Include question ${positions.get(id)} (#${id}) in practice`);
       selectors.set(box, index);
-      box.onchange = () => {
-        if (S !== attempt || !S.finished) return;
-        if (box.checked) selected.add(id);
+      choices.set(id, (checked) => {
+        box.checked = checked;
+        if (checked) selected.add(id);
         else selected.delete(id);
-        practice.disabled = !selected.size;
-        option.textContent = label + (box.checked ? " · Selected" : "");
+        option.textContent = label + (checked ? " · Selected" : "");
         item.setAttribute("aria-label", option.textContent);
-        count.textContent = selected.size
-          ? `${selected.size} question${selected.size === 1 ? "" : "s"} selected for practice.`
-          : "No questions selected for practice.";
-      };
+      });
+      box.onchange = () => changeSelection([id], box.checked);
+      if (result !== "Correct") {
+        const name = bankTopics.get(id);
+        if (!groups.has(name)) groups.set(name, []);
+        groups.get(name).push(id);
+      }
       pick.appendChild(box);
       pick.appendChild(el("span", "", "Include in practice"));
       item.children[0].appendChild(pick);
@@ -1966,6 +1994,17 @@
       reviewItems.set(item, { index, box });
     }
     entries.forEach(addTarget);
+    if (groups.size) {
+      for (const [name, ids] of groups) {
+        const option = el("option");
+        option.value = name;
+        option.textContent = `${name} (${ids.length})`;
+        group.appendChild(option);
+      }
+      group.value = groups.keys().next().value;
+      group.disabled = add.disabled = false;
+      $("practiceGroup").classList.remove("hidden");
+    }
     target.value = "0";
     function visit(index) {
       if (S !== attempt || !S.finished || !entries[index]) return;
