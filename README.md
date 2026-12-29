@@ -137,6 +137,8 @@ The builder adds the illustrations and their alternative text after parsing the 
 It checks each mapped question, image file and description before writing the bank.
 Run `python3 -m unittest discover -s tests` for the synthetic illustration and key tests.
 
+Page-number entries in the contents are ignored. Repeated questions must
+agree on the prompt, options and answers before the bank can be replaced.
 The parser splits on `Question #N` headers, separates the question text from the
 lettered options (A–K), and reads the correct set from the `Correct Answer:`
 block, including compact, spaced and comma-separated letters. Inline

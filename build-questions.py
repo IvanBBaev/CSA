@@ -77,15 +77,20 @@ def parse_questions(txt):
     lines = (line.strip() for line in txt.splitlines())
     text = "\n".join(line for line in lines if not any(p.fullmatch(line) for p in noise))
     parts = iter(re.split(r"^Question #(\d+)\s*$", text, flags=re.MULTILINE)[1:])
-    segments = {}
-    for number, body in zip(parts, parts):
-        # The real body is longer than its table-of-contents entry.
-        segments.setdefault(int(number), []).append(body.strip())
+    questions = {}
 
-    questions = []
-    for number in sorted(segments):
-        raw = max(segments[number], key=len)
-        if not raw or raw.isdecimal():
+    def add(row):
+        number = row["id"]
+        if number in questions and questions[number] != row:
+            raise ValueError(f"Question #{number} has conflicting entries.")
+        questions[number] = row
+
+    for header, body in zip(parts, parts):
+        # Page-number-only entries can be longer than a genuine question.
+        # Inspect every other occurrence before accepting a repeated ID.
+        number = int(header)
+        raw = body.strip()
+        if all(word.isdecimal() for word in raw.split()):
             continue
         prompt = re.split(r"^Explanation\s*$", raw, maxsplit=1, flags=re.MULTILINE)[0]
         prompt = KEY_LABEL.split(prompt, maxsplit=1)[0]
@@ -115,7 +120,7 @@ def parse_questions(txt):
         # Retain markers until wrapped option text has been reassembled.
         marked = {letter for letter, value in options if KEY_MARK.search(value)}
         keys = read_key(raw, marked, text, number)
-        questions.append({
+        add({
             "id": number,
             "type": "multi" if len(keys) > 1 else "single",
             "text": text,
@@ -125,7 +130,7 @@ def parse_questions(txt):
             ],
             "correct": keys,
         })
-    return questions
+    return [questions[number] for number in sorted(questions)]
 
 
 def validate_keys(questions):

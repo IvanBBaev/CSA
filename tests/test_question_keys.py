@@ -113,3 +113,25 @@ class SelectionCountTest(unittest.TestCase):
         ]:
             with self.subTest(options=options), self.assertRaisesRegex(ValueError, "Question #7"):
                 self.row("Pick a shape.", "Correct Answer: A", options)
+
+class DuplicateHeaderTest(unittest.TestCase):
+    row = "Question #7\nPick a shape.\nA) Circle\nB) Star\nCorrect Answer: A\n"
+
+    def test_long_contents_entries_and_exact_duplicates_do_not_hide_the_question(self):
+        contents = "Question #7\n" + ("14\n" * 100)
+        other = self.row.replace("#7", "#2")
+        rows = parse_questions(contents + self.row + other + self.row + contents)
+        validate_keys(rows)
+        self.assertEqual([(q["id"], q["correct"]) for q in rows], [(2, ["A"]), (7, ["A"])])
+
+    def test_even_a_shorter_conflicting_entry_is_an_error(self):
+        for other in [
+            self.row.replace("Circle", "Dot"),
+            self.row.replace("shape", "side"),
+            self.row.replace("Answer: A", "Answer: B"),
+            self.row.replace("Answer: A", "Answer: Z"),
+            "Question #7\nNo usable prompt.\n",
+        ]:
+            for source in [self.row + other, other + self.row]:
+                with self.subTest(source=source), self.assertRaisesRegex(ValueError, "Question #7"):
+                    validate_keys(parse_questions(source))
