@@ -377,7 +377,10 @@
   }
   function replaceQuiz() {
     const raw = readSaved(LS.session);
-    if (peekSession(raw) && !confirm("Replace your saved quiz and start over?")) return false;
+    // Even an attempt whose entire bank was retired belongs to the learner.
+    const id = storedAttempt(raw, "attemptId");
+    const occupied = id ? !closedQuiz(id) : !!peekSession(raw);
+    if (occupied && !confirm("Replace your saved quiz and start over?")) return false;
     // Replacing an untouched quiz can produce exactly the same order and answers.
     if (readSaved(LS.session) !== raw) {
       $("replaceNotice").hidden = false;
@@ -453,13 +456,23 @@
   const peekSession = (raw = readSaved(LS.session)) => {
     try {
       const saved = JSON.parse(raw);
-      if (!Array.isArray(saved?.order) || saved.order.length > BANK.length || closedQuiz(saved.attemptId)) return null;
+      if (!Array.isArray(saved?.order) || closedQuiz(saved.attemptId)) return null;
+      if (saved.revisions === undefined && saved.order.length > BANK.length) return null;
       const updated = [];
+      const removed = new Set();
       if (saved.revisions !== undefined) {
         const tags = saved.revisions;
-        if (!Array.isArray(tags) || tags.length !== saved.order.length) return null;
+        if (!Array.isArray(tags) || tags.length !== saved.order.length ||
+            new Set(saved.order).size !== saved.order.length) return null;
         for (const [i, id] of saved.order.entries()) {
-          if (!revisions.has(id) || typeof tags[i] !== "string" || !/^\d+-\d+$/.test(tags[i])) return null;
+          if (!Number.isSafeInteger(id) || id < 1 || typeof tags[i] !== "string" || !/^\d+-\d+$/.test(tags[i])) return null;
+          if (!revisions.has(id)) {
+            if (!validAttempt(saved.attemptId)) return null;
+            removed.add(id);
+            if (saved.answers) delete saved.answers[id];
+            if (saved.shuffleMap) delete saved.shuffleMap[id];
+            continue;
+          }
           if (tags[i] === revisions.get(id)) continue;
           updated.push(id);
           if (saved.answers) delete saved.answers[id];
@@ -470,12 +483,25 @@
             }
           }
         }
+        if (removed.size) {
+          const index = saved.idx ?? 0;
+          if (!Number.isInteger(index) || index < 0 || index >= saved.order.length) return null;
+          // Keep the current question, or the next survivor when it was retired.
+          const keep = (id) => !removed.has(id);
+          const before = saved.order.slice(0, index).filter(keep).length;
+          saved.revisions = tags.filter((_, i) => keep(saved.order[i]));
+          saved.order = saved.order.filter(keep);
+          if (!saved.order.length) return null;
+          saved.idx = Math.min(before, saved.order.length - 1);
+          if (Array.isArray(saved.flagged)) saved.flagged = saved.flagged.filter(keep);
+          if (Array.isArray(saved.revealed)) saved.revealed = saved.revealed.filter(keep);
+        }
         if (updated.length) {
           if (Array.isArray(saved.revealed)) saved.revealed = saved.revealed.filter((id) => !updated.includes(id));
           saved.idx = saved.order.indexOf(updated[0]);
         }
       }
-      return canResume(saved) ? { ...saved, updated } : null;
+      return canResume(saved) ? { ...saved, updated, removed: removed.size } : null;
     } catch { return null; }
   };
 
@@ -623,6 +649,7 @@
       const { answered, mismatch } = progress(sess);
       $("statResume").textContent = `${answered}/${sess.order.length}` + (mismatch ? ` · ${mismatch} to check` : "");
       if (sess.updated.length) $("statResume").textContent += " · " + sess.updated.length + " updated";
+      if (sess.removed) $("statResume").textContent += " · " + sess.removed + " removed";
       $("resumeRow").classList.remove("hidden");
     } else {
       $("statResume").textContent = "–";
@@ -1452,10 +1479,16 @@
     const raw = readSaved(LS.session);
     const sess = peekSession(raw);
     if (!sess) return refreshStartStats();
-    if (sess.updated.length) {
+    if (sess.updated.length || sess.removed) {
       const count = sess.updated.length;
-      const what = count === 1 ? "One question has changed." : count + " questions have changed.";
-      if (!confirm(what + " Resume and clear answers to the updated questions only?")) return;
+      const changes = [];
+      if (sess.removed) {
+        changes.push(sess.removed === 1 ? "One question was removed." : sess.removed + " questions were removed.");
+        changes.push("The quiz will have " + sess.order.length + (sess.order.length === 1 ? " question." : " questions."));
+      }
+      if (count) changes.push(count === 1 ? "One question has changed." : count + " questions have changed.");
+      changes.push(count ? "Resume and clear answers to the updated questions only?" : "Resume the shorter quiz?");
+      if (!confirm(changes.join(" "))) return;
       if (readSaved(LS.session) !== raw) {
         $("replaceNotice").hidden = false;
         return refreshStartStats();

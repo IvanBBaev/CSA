@@ -245,3 +245,9 @@ prompt, answer choice, image reference or answer key changes, **Resume** shows h
 need a fresh answer. Confirm to reopen the first updated question. Other answers,
 flags, elapsed time and question order stay intact. Cancel to leave the save
 untouched. Older saves acquire revision codes on their next successful resume.
+
+When a question leaves the bank, **Resume** shows how many questions remain.
+Confirm the shorter quiz to keep answers and flags on the remaining questions.
+Cancelling leaves the original attempt untouched. If all questions are gone,
+the quiz cannot resume. Starting a new one still asks before replacing it.
+Imported quiz files require a complete match.

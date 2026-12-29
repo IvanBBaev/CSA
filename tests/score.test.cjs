@@ -1687,3 +1687,53 @@ test("overview filters respect hidden selection counts and preserve shuffled que
     assert.equal(get("grid").children[1]["aria-current"], "step");
   }
 });
+
+test("a removed question requires a shorter quiz confirmation and leaves the other shuffles intact", async () => {
+  const key = "csa.session";
+  const storage = new Map();
+  const middle = { ...single, id: 12, text: "Old question" };
+  const last = { ...single, id: 13, text: "Last question" };
+  const first = await boot([single, middle, last], storage);
+  first("shuffleO").checked = true;
+  first("startBtn").click();
+  first("qOptions").children[0].click();
+  first("flagBtn").click();
+  first("nextBtn").click();
+  first("qOptions").children[1].click();
+  first("flagBtn").click();
+  const before = storage.get(key);
+  const old = JSON.parse(before);
+  const next = await boot([last, single], storage);
+  assert.match(next("statResume").textContent, /1\/2.*1 removed/);
+  let warning;
+  next.confirm = (message) => { warning = message; return false; };
+  next("resumeBtn").click();
+  assert.match(warning, /One question was removed.*2 questions/);
+  assert.equal(storage.get(key), before);
+  next.confirm = () => true;
+  next("resumeBtn").click();
+  const current = JSON.parse(storage.get(key));
+  assert.deepEqual(current.order, [11, 13]);
+  assert.deepEqual(current.answers, { 11: old.answers[11] });
+  assert.deepEqual(current.flagged, [11]);
+  assert.deepEqual(current.revealed, [11]);
+  assert.deepEqual(current.shuffleMap, { 11: old.shuffleMap[11], 13: old.shuffleMap[13] });
+  assert.deepEqual(current.revisions, [old.revisions[0], old.revisions[2]]);
+  assert.equal(current.idx, 1);
+  assert.equal(current.attemptId, old.attemptId);
+  assert.equal(storage.has("csa.stats"), false);
+});
+
+test("a completely retired bank cannot resume or be replaced without confirmation", async () => {
+  const storage = new Map();
+  const first = await boot([single], storage);
+  first("startBtn").click();
+  const before = storage.get("csa.session");
+  const next = await boot([{ ...single, id: 42 }], storage);
+  assert.equal(next("resumeRow").classList.contains("hidden"), true);
+  let warning;
+  next.confirm = (message) => { warning = message; return false; };
+  next("startBtn").click();
+  assert.match(warning, /Replace/);
+  assert.equal(storage.get("csa.session"), before);
+});
