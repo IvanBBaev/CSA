@@ -91,6 +91,71 @@
   };
   const saveStats = (s) => localStorage.setItem(LS.stats, JSON.stringify(s));
 
+  // The backup contains only completed results. Never copy a session or unknown fields.
+  function historyStats(stats) {
+    if (!stats || typeof stats !== "object") return null;
+    const { attempts, history, histAt = [], best, worst } = stats;
+    const score = (p) => Number.isFinite(p) && p >= 0 && p <= 100;
+    if (!Array.isArray(history) || !history.length || history.length > 30 || !history.every(score)) return null;
+    if (!Number.isSafeInteger(attempts) || attempts < history.length || attempts >= Number.MAX_SAFE_INTEGER) return null;
+    if (!score(best) || !score(worst) || best < Math.max(...history) || worst > Math.min(...history)) return null;
+    if (attempts === history.length && (best !== Math.max(...history) || worst !== Math.min(...history))) return null;
+    if (!Array.isArray(histAt) || histAt.length > history.length ||
+        !histAt.every((t) => Number.isSafeInteger(t) && t >= 0 && Number.isFinite(new Date(t).getTime()))) return null;
+    return { attempts, best, worst, history, histAt, lastPct: history[history.length - 1] };
+  }
+
+  $("historyExport").onclick = () => {
+    const status = $("historyStatus");
+    const stats = historyStats(loadStats());
+    if (!stats) {
+      status.textContent = "No valid completed history to download.";
+      return;
+    }
+    const json = JSON.stringify({ app: "CSA", version: 1, stats });
+    const link = $("historyDownload");
+    link.href = "data:application/json;charset=utf-8," + encodeURIComponent(json);
+    link.click();
+    link.removeAttribute("href");
+    status.textContent = "History download requested.";
+  };
+
+  $("historyFile").onchange = async () => {
+    const input = $("historyFile");
+    const file = input.files[0];
+    if (!file || input.disabled) return;
+    const status = $("historyStatus");
+    input.disabled = true;
+    try {
+      const current = localStorage.getItem(LS.stats);
+      let stats;
+      try {
+        const backup = file.size <= 32768 && JSON.parse(await file.text());
+        if (backup?.app === "CSA" && backup.version === 1) stats = historyStats(backup.stats);
+      } catch { /* An unreadable file is also an invalid backup. */ }
+      if (!stats) {
+        status.textContent = "Choose a valid CSA history backup of at most 32 KiB.";
+        return;
+      }
+      if ($("screen-start").classList.contains("hidden") || localStorage.getItem(LS.stats) !== current) {
+        status.textContent = "The quiz or scores changed. Choose the backup again to restore.";
+        return;
+      }
+      if (!confirm("Replace local CSA scores with history from " + stats.attempts + " attempts?")) {
+        status.textContent = "Restore cancelled.";
+        return;
+      }
+      saveStats(stats);
+      refreshStartStats();
+      status.textContent = "History restored. Your current quiz is unchanged.";
+    } catch {
+      status.textContent = "Could not restore history. Check browser storage.";
+    } finally {
+      input.value = "";
+      input.disabled = false;
+    }
+  };
+
   const saveSession = () => {
     if (!S || S.finished) return;
     const slim = {

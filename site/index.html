@@ -35,6 +35,16 @@
       </div>
 
       <div class="history hidden" id="statHistory"></div>
+      <details class="history-backup">
+        <summary>Back up or restore scores</summary>
+        <p>Save your last 30 scores and lifetime stats. Restoring replaces
+          these stats after confirmation. Your current quiz is separate.</p>
+        <button type="button" class="btn-ghost" id="historyExport">Download history</button>
+        <a hidden id="historyDownload" download="csa-history.json"></a>
+        <label for="historyFile">Restore from a CSA history file</label>
+        <input type="file" id="historyFile" accept=".json,application/json" />
+        <p role="status" id="historyStatus"></p>
+      </details>
 
       <div class="field">
         <label class="title">Mode</label>
