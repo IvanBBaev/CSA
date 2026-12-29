@@ -71,13 +71,18 @@
   // Never apply that grade twice once the change is visible again.
   function canRecordScore() {
     if (!canSaveQuiz()) return false;
-    if (!temporary.has(LS.session)) return true;
-    try {
-      const current = localStorage.getItem(LS.session);
-      return current === savedQuiz || current === temporary.get(LS.session);
-    } catch {
-      return true; // Keep the existing in-tab grading and history fallback.
+    if (temporary.has(LS.session)) {
+      try {
+        const current = localStorage.getItem(LS.session);
+        if (current !== savedQuiz && current !== temporary.get(LS.session)) return stopSavingQuiz();
+      } catch { /* Scores may still be readable independently. */ }
     }
+    if (temporary.has(LS.stats)) {
+      try {
+        if (gradedInStorage(attemptId)) return stopSavingQuiz();
+      } catch { /* Keep grading in this tab while storage is unavailable. */ }
+    }
+    return true;
   }
 
   $("storageRetryBtn").onclick = () => {
@@ -87,6 +92,16 @@
         const stored = localStorage.getItem(key);
         if (dirty.has(key)) {
           const value = recent.get(key) ?? null;
+          if (key === LS.session && stored !== null && value !== null) {
+            // Another tab can have saved the grade without being able to
+            // remove the old session. Its bytes alone do not prove ownership.
+            const id = storedAttempt(value, "attemptId");
+            if (id && id === storedAttempt(stored, "attemptId") && gradedInStorage(id)) {
+              if (attemptId === id) stopSavingQuiz();
+              conflict = true;
+              continue;
+            }
+          }
           if (stored !== value) {
             if (stored !== original) {
               conflict = true;
@@ -405,13 +420,21 @@
     $("pausedConflict").hidden = true;
     $("replaceNotice").hidden = true;
   }
-  function canSaveQuiz() {
-    if (savedQuiz === undefined) return false;
-    if (readSaved(LS.session) === savedQuiz && !closedQuiz(attemptId)) return true;
+  // Check durable history only on an explicit retry or Finish. A tab-only
+  // copy of the scores may predate another tab's completed attempt.
+  function gradedInStorage(id) {
+    return validAttempt(id) && storedAttempt(localStorage.getItem(LS.stats), "closedAttempt") === id;
+  }
+  function stopSavingQuiz() {
     savedQuiz = undefined;
     $("sessionNotice").hidden = false;
     $("pausedConflict").hidden = false;
     return false;
+  }
+  function canSaveQuiz() {
+    if (savedQuiz === undefined) return false;
+    if (readSaved(LS.session) === savedQuiz && !closedQuiz(attemptId)) return true;
+    return stopSavingQuiz();
   }
   function replaceQuiz() {
     const raw = readSaved(LS.session);
