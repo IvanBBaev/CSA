@@ -1652,3 +1652,38 @@ test("clearing an unchecked practice selection never unlocks a graded answer", a
   clear.click();
   assert.equal(storage.get(key), locked);
 });
+
+test("overview filters respect hidden selection counts and preserve shuffled question numbers", async () => {
+  const multiple = { id: 23, type: "multi", text: "Pick two. (Choose two.)", options, correct: ["A", "C"] };
+  for (const showCounts of [false, true]) {
+    const saved = {
+      order: [23, 11], mode: "exam", showCounts, flagged: [11], answers: { 23: ["A"] },
+    };
+    const storage = new Map([["csa.session", JSON.stringify(saved)]]);
+    const get = await boot([single, multiple], storage);
+    get("resumeBtn").click();
+    get("gridToggle").click();
+    get("gridOpenBtn").click();
+    assert.equal(get("gridOpenBtn")["aria-pressed"], "true");
+    assert.equal(get("gridMatches").textContent, showCounts ? "Showing 2 of 2" : "Showing 1 of 2");
+    get("gridFlaggedBtn").click();
+    assert.equal(get("gridOpenBtn")["aria-pressed"], "false");
+    assert.equal(get("grid").children.length, 1);
+    const cell = get("grid").children[0];
+    assert.equal(cell["aria-label"], "Question 2, unanswered, flagged");
+    cell.focus();
+    get.press("Enter");
+    assert.equal(JSON.parse(storage.get("csa.session")).idx, 1);
+    assert.equal(get.focused(), get("qText"));
+    get("grid").children[0].focus();
+    get.press("f", { shiftKey: true });
+    assert.equal(get("gridMatches").textContent, "No matching questions");
+    assert.equal(get.focused(), get("gridFlaggedBtn"));
+    get.press("Escape");
+    assert.equal(get.focused(), get("gridToggle"));
+    assert.equal(get("gridToggle")["aria-expanded"], "false");
+    get("gridToggle").click();
+    assert.equal(get("gridAllBtn")["aria-pressed"], "true");
+    assert.equal(get("grid").children[1]["aria-current"], "step");
+  }
+});

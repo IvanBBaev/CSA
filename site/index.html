@@ -163,6 +163,12 @@
           <button type="button" class="btn-ghost" id="nextOpenBtn">Next unfinished</button>
           <button type="button" class="btn-primary" id="finishBtn" style="width:auto">Finish &amp; score ✓</button>
         </div>
+        <div class="grid-filters" role="group" aria-label="Show questions">
+          <button type="button" class="btn-ghost" id="gridAllBtn" aria-pressed="true" aria-controls="grid">All</button>
+          <button type="button" class="btn-ghost" id="gridOpenBtn" aria-pressed="false" aria-controls="grid">Unfinished</button>
+          <button type="button" class="btn-ghost" id="gridFlaggedBtn" aria-pressed="false" aria-controls="grid">Flagged</button>
+          <span id="gridMatches" role="status"></span>
+        </div>
         <div class="grid" id="grid"></div>
         <div class="legend">
           <span id="countLegend" class="hidden"><i class="dot count-mismatch"></i> Check selection count</span>

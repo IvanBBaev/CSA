@@ -1089,12 +1089,30 @@
     if (!$("gridPanel").classList.contains("hidden")) renderGrid();
     saveSession();
   };
+  const gridViews = {
+    all: $("gridAllBtn"),
+    unfinished: $("gridOpenBtn"),
+    flagged: $("gridFlaggedBtn"),
+  };
+  let gridView = "all";
+  for (const [view, button] of Object.entries(gridViews)) {
+    button.onclick = () => {
+      gridView = view;
+      renderGrid();
+    };
+  }
+  function closeGrid() {
+    $("gridPanel").classList.add("hidden");
+    $("gridToggle").setAttribute("aria-expanded", "false");
+    gridView = "all";
+  }
   $("gridToggle").onclick = () => {
-    const p = $("gridPanel");
-    p.classList.toggle("hidden");
-    const open = !p.classList.contains("hidden");
-    $("gridToggle").setAttribute("aria-expanded", String(open));
-    if (open) { renderGrid(); p.scrollIntoView({ behavior: "smooth" }); }
+    const panel = $("gridPanel");
+    if (!panel.classList.contains("hidden")) return closeGrid();
+    panel.classList.remove("hidden");
+    $("gridToggle").setAttribute("aria-expanded", "true");
+    renderGrid();
+    panel.scrollIntoView({ behavior: "smooth" });
   };
   $("finishBtn").onclick = () => finish();
 
@@ -1111,12 +1129,21 @@
   function renderGrid() {
     const g = $("grid");
     const focusIndex = [...g.children].indexOf(document.activeElement);
+    const focused = g.children[focusIndex]?.dataset.question;
+    let restore;
     g.innerHTML = "";
+    for (const [view, button] of Object.entries(gridViews)) {
+      button.setAttribute("aria-pressed", String(gridView === view));
+    }
     $("nextOpenBtn").disabled = S.order.every((id) => answerState(S, id) === "answered");
     $("countLegend").classList.toggle("hidden", !S.showCounts);
     S.order.forEach((id, i) => {
-      const c = el("button", "gcell", String(i + 1));
+      if (gridView === "flagged" && !S.flagged.has(id)) return;
       const state = answerState(S, id);
+      if (gridView === "unfinished" && state === "answered") return;
+      const c = el("button", "gcell", String(i + 1));
+      c.dataset.question = String(id);
+      if (focused === c.dataset.question) restore = c;
       c.classList.add(state === "mismatch" ? "count-mismatch" : state);
       if (S.flagged.has(id)) c.classList.add("flagged");
       const label = state === "mismatch" ? "check selection count" : state;
@@ -1128,7 +1155,14 @@
       c.onclick = () => go(i - S.idx);
       g.appendChild(c);
     });
-    if (focusIndex >= 0) g.children[focusIndex]?.focus({ preventScroll: true });
+    const count = g.children.length;
+    const matches = count ? `Showing ${count} of ${S.order.length}` : "No matching questions";
+    if ($("gridMatches").textContent !== matches) $("gridMatches").textContent = matches;
+    if (focusIndex >= 0) {
+      // A shortcut may remove the current cell from the filtered list.
+      const adjacent = g.children[Math.min(focusIndex, count - 1)];
+      (restore || adjacent || gridViews[gridView]).focus({ preventScroll: true });
+    }
   }
 
   // ---------- finish & score ----------
@@ -1472,6 +1506,12 @@
     if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     const target = e.target;
     if (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+    if (e.key === "Escape" && !$("gridPanel").classList.contains("hidden")) {
+      e.preventDefault();
+      closeGrid();
+      $("gridToggle").focus();
+      return;
+    }
     if (e.key === "Enter" && target.closest?.("button, a[href], summary")) {
       if (e.repeat) e.preventDefault();
       return;
@@ -1491,6 +1531,7 @@
 
   // ---------- screen switch ----------
   function show(name) {
+    if (name === "start" || name === "results") closeGrid();
     ["start", "quiz", "paused", "results"].forEach((s) =>
       $("screen-" + s).classList.toggle("hidden", s !== name)
     );

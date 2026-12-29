@@ -216,6 +216,9 @@ available and **Start** otherwise.
 ## Find unfinished questions
 
 Use **Overview → Next unfinished** to return to a skipped question in quiz order.
+Filter **Overview** to **Unfinished** or **Flagged** without renumbering questions.
+Unfinished uses your selection count setting, so hidden answer lengths stay hidden.
+Press Escape to close the overview. Reopening it shows all questions.
 With **Show number of correct answers** enabled, the overview also marks
 questions with too few or too many selections. The exam asks before grading
 those answers. Turn the option off to hide count hints everywhere. Grading

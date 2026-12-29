@@ -252,6 +252,9 @@ a { color: var(--blue); }
 
 /* ===== Question grid (jump) ===== */
 .gridpanel { margin-top: 18px; }
+.grid-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.grid-filters [aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); text-decoration: underline; }
+#gridMatches { color: var(--text-dim); font-size: 13px; }
 .grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 7px; margin-top: 10px;
 }
