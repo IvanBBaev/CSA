@@ -510,3 +510,46 @@ test("F selects an existing answer, Shift+F flags, and browser shortcuts do not 
   get.press("ArrowLeft");
   assert.equal(get("progLabel").textContent, "Question 1 of 2");
 });
+
+test("blocked storage still allows in-tab resume, grading and a downloadable history", async () => {
+  const denied = () => { throw new Error("storage disabled"); };
+  const get = await boot([single], { get: denied, set: denied, delete: denied });
+  assert.equal(get("storageNotice").hidden, false);
+  get("startBtn").click();
+  get("qOptions").children[1].click();
+  get("homeBrand").click();
+  assert.equal(get("statResume").textContent, "1/1");
+  get("resumeBtn").click();
+  get("finishBtn").click();
+  assert.equal(get("scorePct").textContent, "100%");
+  get("newBtn").click();
+  assert.equal(get("statAttempts").textContent, 1);
+  assert.equal(get("resumeRow").classList.contains("hidden"), true);
+  let link;
+  get("historyDownload").onclick = () => { link = get("historyDownload").href; };
+  get("historyExport").click();
+  const backup = JSON.parse(decodeURIComponent(link.split(",")[1]));
+  assert.deepEqual(backup.stats.history, [100]);
+  assert.match(await importHistory(get, JSON.stringify(historyBackup)), /browser storage/);
+  assert.equal(get("statAttempts").textContent, 1);
+});
+
+test("a score quota failure leaves the results visible and still clears the persisted session", async () => {
+  const storage = new Map();
+  const get = await boot([single], storage);
+  get("startBtn").click();
+  const original = storage.set.bind(storage);
+  storage.set = (key, value) => {
+    if (key === historyKey) throw new Error("full");
+    return original(key, value);
+  };
+  get("qOptions").children[0].click();
+  assert.equal(storage.has("csa.session"), true);
+  get("finishBtn").click();
+  assert.equal(get("storageNotice").hidden, false);
+  assert.equal(get("rWrong").textContent, 1);
+  assert.equal(storage.has(historyKey), false);
+  assert.equal(storage.has("csa.session"), false);
+  get("newBtn").click();
+  assert.equal(get("statAttempts").textContent, 1);
+});

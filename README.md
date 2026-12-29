@@ -62,6 +62,13 @@ They are local study aids. Only the most recent attempt's counts by topic are
 kept alongside the scores and included in a backup. Older histories still load.
 After restoring one without topic counts, finish two graded attempts to compare.
 
+## Limited browser storage
+
+If browser storage is blocked or full, keep the tab open. You can finish and
+review the quiz. A notice appears when some changes only last in this tab.
+Reloading may bring back older scores or answers. You can still download your
+history. Restoring a backup requires working browser storage.
+
 ## Local history backups
 
 Open **Back up or restore scores** on the start screen. Download a JSON file to keep

@@ -17,6 +17,34 @@
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
+  // A denied storage read can throw before the first question loads. Switch
+  // only the affected key to memory so a quota error on scores cannot strand
+  // a session or make an older value appear on the next screen.
+  const recent = new Map();
+  const temporary = new Set();
+
+  function useMemory(key) {
+    temporary.add(key);
+    $("storageNotice").hidden = false;
+  }
+
+  function readSaved(key) {
+    if (!temporary.has(key)) {
+      try { recent.set(key, localStorage.getItem(key)); }
+      catch { useMemory(key); }
+    }
+    return recent.get(key) ?? null;
+  }
+
+  function writeSaved(key, value) {
+    recent.set(key, value);
+    if (temporary.has(key)) return;
+    try {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    } catch { useMemory(key); }
+  }
+
   const el = (tag, cls, html) => {
     const e = document.createElement(tag);
     // Buttons default to type="submit"; force "button" so a click can never
@@ -124,10 +152,10 @@
 
   // ---------- persistence ----------
   const loadStats = () => {
-    try { return JSON.parse(localStorage.getItem(LS.stats)) || {}; }
+    try { return JSON.parse(readSaved(LS.stats)) || {}; }
     catch { return {}; }
   };
-  const saveStats = (s) => localStorage.setItem(LS.stats, JSON.stringify(s));
+  const saveStats = (s) => writeSaved(LS.stats, JSON.stringify(s));
 
   // The backup contains only completed results. Never copy a session or unknown fields.
   function historyStats(stats) {
@@ -171,6 +199,12 @@
     const status = $("historyStatus");
     input.disabled = true;
     try {
+      // Restore is a persistent replacement. Keep the current history intact
+      // if the browser cannot store the backup.
+      if (temporary.has(LS.stats)) {
+        status.textContent = "Could not restore history. Check browser storage.";
+        return;
+      }
       const current = localStorage.getItem(LS.stats);
       let stats;
       try {
@@ -181,7 +215,8 @@
         status.textContent = "Choose a valid CSA history backup of at most 32 KiB.";
         return;
       }
-      if ($("screen-start").classList.contains("hidden") || localStorage.getItem(LS.stats) !== current) {
+      if ($("screen-start").classList.contains("hidden") || temporary.has(LS.stats) ||
+          localStorage.getItem(LS.stats) !== current) {
         status.textContent = "The quiz or scores changed. Choose the backup again to restore.";
         return;
       }
@@ -189,7 +224,9 @@
         status.textContent = "Restore cancelled.";
         return;
       }
-      saveStats(stats);
+      const restored = JSON.stringify(stats);
+      localStorage.setItem(LS.stats, restored);
+      recent.set(LS.stats, restored);
       refreshStartStats();
       status.textContent = "History restored. Your current quiz is unchanged.";
     } catch {
@@ -207,9 +244,9 @@
       flagged: [...S.flagged], revealed: [...S.revealed], idx: S.idx,
       elapsed: S.elapsed, shuffleMap: S.shuffleMap, showCounts: S.showCounts,
     };
-    localStorage.setItem(LS.session, JSON.stringify(slim));
+    writeSaved(LS.session, JSON.stringify(slim));
   };
-  const clearSession = () => localStorage.removeItem(LS.session);
+  const clearSession = () => writeSaved(LS.session, null);
   // A repeated question would count twice towards the pass mark. Check the
   // whole saved order against this bank before restoring any of the answers.
   function canResume(saved) {
@@ -250,7 +287,7 @@
 
   const peekSession = () => {
     try {
-      const saved = JSON.parse(localStorage.getItem(LS.session));
+      const saved = JSON.parse(readSaved(LS.session));
       return canResume(saved) ? saved : null;
     } catch { return null; }
   };
@@ -259,7 +296,7 @@
   function applyTheme(t) {
     document.documentElement.setAttribute("data-theme", t);
     $("themeBtn").firstChild.textContent = t === "dark" ? "🌙 " : "☀️ ";
-    localStorage.setItem(LS.theme, t);
+    writeSaved(LS.theme, t);
   }
   $("themeBtn").addEventListener("click", () => {
     const cur = document.documentElement.getAttribute("data-theme");
@@ -937,7 +974,7 @@
   }
 
   // ---------- boot ----------
-  applyTheme(localStorage.getItem(LS.theme) || "dark");
+  applyTheme(readSaved(LS.theme) || "dark");
   fetch("questions.json")
     .then((r) => r.json())
     .then((data) => { BANK = data; refreshStartStats(); })
