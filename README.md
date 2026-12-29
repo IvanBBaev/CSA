@@ -368,12 +368,12 @@ asks you to clear and reselect. A repeated letter cannot earn credit.
 
 ## Clear an answer
 
-Use **Undo selection** and **Redo selection** to reverse the last option
-change on each question before checking it. With focus on the prompt, an
-option or the undo button, use Ctrl+Z (Command+Z on Mac) and add Shift
-to redo. These keys follow the shortcut setting. The last edit stays
-available when you navigate away and back within this attempt. Clearing,
-checking an answer or reloading removes the undo history.
+Use **Undo selection** and **Redo selection** to step through up to 32 option
+changes per question before checking it. With focus on the prompt, an option
+or either edit button, use Ctrl+Z (Command+Z on Mac) and add Shift to redo.
+These keys follow the shortcut setting. Leaving a question preserves both
+directions. A new selection discards its pending redo steps. Clearing the
+answer, checking it or reloading ends the edit history.
 
 Use **Clear answer** to leave a choice question unanswered, even after
 selecting a single option. **Restore answer** brings the selection back

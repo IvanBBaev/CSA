@@ -1255,20 +1255,22 @@
     const action = $("clearAnswerBtn");
     action.hidden = true;
     const undo = $("undoChoiceBtn");
-    undo.hidden = true;
+    const redo = $("redoChoiceBtn");
+    undo.hidden = redo.hidden = true;
     $("clearAnswerStatus").textContent = "";
 
     const sel = S.answers[q.id] || [];
     const reveal = S.mode === "practice" && S.revealed.has(q.id);
-    const change = S.choiceEdits?.get(q.id);
-    if (!reveal && change) {
-      undo.hidden = false;
-      undo.textContent = change.undone ? "Redo selection" : "Undo selection";
+    const edits = S.choiceEdits?.get(q.id);
+    if (!reveal && edits) {
+      undo.hidden = !edits.undo.length;
+      redo.hidden = !edits.redo.length;
       if ($("letterMode").value === "typed") {
-        undo.setAttribute("aria-keyshortcuts", change.undone
-          ? "Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y" : "Control+Z Meta+Z");
+        undo.setAttribute("aria-keyshortcuts", "Control+Z Meta+Z");
+        redo.setAttribute("aria-keyshortcuts", "Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y");
       } else {
         undo.removeAttribute("aria-keyshortcuts");
+        redo.removeAttribute("aria-keyshortcuts");
       }
     }
     const canRestore = S.cleared?.has(q.id);
@@ -1311,29 +1313,34 @@
     $("clearAnswerStatus").textContent = message;
   }
 
-  // Keep the other side of the last choice in this tab only. Clearing has
-  // its own Restore action, so it ends the selection's undo history.
-  $("undoChoiceBtn").onclick = () => {
+  // Option edits stay in this tab. The saved quiz contains only the answer.
+  function replaySelection(undoing) {
     if (!S || S.finished || !clock) return;
     const q = curQ();
-    const change = S.choiceEdits?.get(q.id);
-    if (!change || S.revealed.has(q.id)) return;
+    const edits = S.choiceEdits?.get(q.id);
+    if (!edits || S.revealed.has(q.id)) return;
+    const from = undoing ? edits.undo : edits.redo;
+    const to = undoing ? edits.redo : edits.undo;
+    const next = from.pop();
+    if (!next) return;
     const focus = document.activeElement;
     const letter = $("qOptions").contains(focus) && focus?.dataset.letter;
-    const current = S.answers[q.id] || [];
-    if (change.other.length) S.answers[q.id] = change.other;
+    to.push(S.answers[q.id] || []);
+    if (next.length) S.answers[q.id] = next;
     else delete S.answers[q.id];
-    change.other = current;
-    change.undone = !change.undone;
-    reflectChoice(q, change.undone ? "Selection undone." : "Selection redone.");
+    reflectChoice(q, undoing ? "Selection undone." : "Selection redone.");
     if (letter) {
       const button = [...$("qOptions").children].find((item) => item.dataset.letter === letter);
       button?.focus({ preventScroll: true });
+    } else if ((focus === $("undoChoiceBtn") || focus === $("redoChoiceBtn")) && focus.hidden) {
+      $(undoing ? "redoChoiceBtn" : "undoChoiceBtn").focus({ preventScroll: true });
     }
-  };
+  }
+  $("undoChoiceBtn").onclick = () => replaySelection(true);
+  $("redoChoiceBtn").onclick = () => replaySelection(false);
 
   // One reversible clear per question, kept only while this attempt is open.
-  // A checked practice answer is final. A new selection replaces any undo.
+  // A checked practice answer is final. A new selection replaces a pending restore.
   $("clearAnswerBtn").onclick = () => {
     if (!S || S.finished || !clock) return;
     const q = curQ();
@@ -1357,7 +1364,11 @@
     const previous = S.answers[q.id] || [];
     if (q.type === "multi" || (S.mode === "exam" && previous[0] !== letter)) {
       S.choiceEdits ??= new Map();
-      S.choiceEdits.set(q.id, { other: previous, undone: false });
+      const edits = S.choiceEdits.get(q.id) || { undo: [], redo: [] };
+      edits.undo.push(previous);
+      if (edits.undo.length > 32) edits.undo.shift();
+      edits.redo.length = 0;
+      S.choiceEdits.set(q.id, edits);
     }
     S.cleared?.delete(q.id);
     const focusLetter = $("qOptions").contains(document.activeElement)
@@ -2379,15 +2390,16 @@
     const target = e.target;
     if (e.ctrlKey || e.metaKey) {
       const undo = $("undoChoiceBtn");
-      if (!S || S.finished || !clock || undo.hidden || (e.ctrlKey && e.metaKey) ||
-          target.isContentEditable || (target !== undo && target !== $("qText") &&
+      const redo = $("redoChoiceBtn");
+      if (!S || S.finished || !clock || (e.ctrlKey && e.metaKey) ||
+          target.isContentEditable || (target !== undo && target !== redo && target !== $("qText") &&
           !$("qOptions").contains(target))) return;
       const key = letterShortcut(e);
       if (key !== "Z" && !(key === "Y" && !e.shiftKey)) return;
-      const redo = key === "Y" || !!e.shiftKey;
-      if (S.choiceEdits?.get(curQ().id)?.undone !== redo) return;
+      const button = key === "Y" || e.shiftKey ? redo : undo;
+      if (button.hidden) return;
       e.preventDefault();
-      if (!e.repeat) undo.click();
+      if (!e.repeat) button.click();
       return;
     }
     // Focus can move onto a different action while Enter is still down.

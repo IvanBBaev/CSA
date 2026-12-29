@@ -3025,13 +3025,17 @@ test("reverse one choice per question without changing shuffled options or saved
   option(2).click();
   assert.deepEqual(saved().answers[42], ["C", "A"]);
   assert.equal(undo.hidden, false);
-  assert.equal(undo.textContent, "Undo selection");
+  const redo = get("redoChoiceBtn");
+  assert.equal(redo.hidden, true);
+  assert.match(undo["aria-keyshortcuts"], /Control\+Z/);
   press(option(2), "z", { ctrlKey: true, repeat: true });
   assert.deepEqual(saved().answers[42], ["C", "A"]);
   press(option(2), "z", { metaKey: true });
   assert.equal(focused(), option(2));
   assert.deepEqual(saved().answers[42], ["C"]);
-  assert.equal(undo.textContent, "Redo selection");
+  assert.equal(undo.hidden, true);
+  assert.equal(redo.hidden, false);
+  assert.match(redo["aria-keyshortcuts"], /Control\+Y/);
   assert.match(get("clearAnswerStatus").textContent, /undone/);
   get("nextBtn").click();
   assert.equal(undo.hidden, true);
@@ -3078,11 +3082,13 @@ test("no stale choice or check button can reveal an empty, paused or graded answ
   assert.deepEqual(JSON.parse(storage.get(key)).answers, {});
   assert.deepEqual(JSON.parse(storage.get(key)).revealed, []);
   assert.equal(get("feedback").children.length, 0);
-  undo.click();
+  get("redoChoiceBtn").click();
   get("feedback").children[0].click();
   assert.equal(undo.hidden, true);
+  assert.equal(get("redoChoiceBtn").hidden, true);
   const locked = storage.get(key);
   undo.click();
+  get("redoChoiceBtn").click();
   assert.equal(storage.get(key), locked);
   assert.deepEqual(JSON.parse(locked).revealed, [42]);
 });
@@ -3438,4 +3444,65 @@ test("review zoom scrolls the original image, returns focus on Escape and retire
   image.onerror();
   assert.equal(figure.children[2]["aria-pressed"], "false");
   assert.equal(get.focused(), figure.children[0].children[0]);
+});
+
+test("walk several selections, keep focus, branch after undo and bound the local history", async () => {
+  const sample = {
+    id: 42, type: "multi", text: "Which numbers are odd? (Choose two.)",
+    options: ["A", "B", "C"].map((letter, i) => ({ letter, text: String(i + 1) })),
+    correct: ["A", "C"],
+  };
+  const key = "csa.session";
+  const storage = new Map([[key, JSON.stringify({
+    mode: "exam", order: [42], answers: {}, shuffleMap: { 42: [2, 1, 0] },
+  })]]);
+  const get = await boot([sample], storage);
+  get("resumeBtn").click();
+  const focused = get.focused;
+  const press = (item, key, flags) => { item.focus(); get.press(key, flags); };
+  const choice = (i) => get("qOptions").children[i];
+  const undo = get("undoChoiceBtn");
+  const redo = get("redoChoiceBtn");
+  const selected = () => JSON.parse(storage.get(key)).answers[42];
+  choice(0).click();
+  choice(2).click();
+  choice(0).click();
+  assert.deepEqual(selected(), ["A"]);
+  press(choice(0), "z", { ctrlKey: true });
+  assert.equal(focused(), choice(0));
+  assert.deepEqual(selected(), ["C", "A"]);
+  assert.equal(undo.hidden, false);
+  assert.equal(redo.hidden, false);
+  undo.focus();
+  undo.click();
+  assert.deepEqual(selected(), ["C"]);
+  undo.click();
+  assert.equal(selected(), undefined);
+  assert.equal(undo.hidden, true);
+  assert.equal(focused(), redo);
+  press(redo, "y", { ctrlKey: true });
+  redo.click();
+  redo.click();
+  assert.deepEqual(selected(), ["A"]);
+  assert.equal(redo.hidden, true);
+  assert.equal(focused(), undo);
+  undo.click();
+  undo.click();
+  choice(1).click();
+  assert.deepEqual(selected(), ["C", "B"]);
+  assert.equal(redo.hidden, true);
+  redo.click();
+  assert.deepEqual(selected(), ["C", "B"]);
+  get("clearAnswerBtn").click();
+  assert.equal(undo.hidden, true);
+  assert.equal(redo.hidden, true);
+  for (let index = 0; index < 33; index++) choice(1).click();
+  for (let index = 0; index < 32; index++) {
+    assert.equal(undo.hidden, false);
+    undo.click();
+  }
+  assert.equal(undo.hidden, true);
+  assert.deepEqual(selected(), ["B"]);
+  assert.equal("choiceEdits" in JSON.parse(storage.get(key)), false);
+  assert.equal(redo.hidden, false);
 });
