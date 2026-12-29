@@ -10,6 +10,17 @@
 
   /** @type {Array} full question bank */
   let BANK = [];
+  let revisions = new Map();
+
+  // A compact change detector, computed once per load. Do not copy prompts
+  // or answer keys into the saved quiz. Key order within a multi-select is immaterial.
+  function questionRevision(q) {
+    const parts = [q.options.map(({ letter, text }) => [letter, text]), [...q.correct].sort(), q.image, q.imageAlt];
+    const text = JSON.stringify([q.id, q.type, q.text, ...parts]);
+    let hash = 2166136261;
+    for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+    return text.length + "-" + (hash >>> 0);
+  }
 
   /** runtime session state */
   let S = null;
@@ -305,6 +316,7 @@
     if (!S || S.finished) return;
     const slim = {
       attemptId, mode: S.mode, order: S.order, answers: S.answers,
+      revisions: S.order.map((id) => revisions.get(id)),
       flagged: [...S.flagged], revealed: [...S.revealed], idx: S.idx,
       elapsed: S.elapsed, shuffleMap: S.shuffleMap, showCounts: S.showCounts,
     };
@@ -354,10 +366,34 @@
     return true;
   }
 
+  // Work on a parsed copy only. An edit can keep the same ID and letters
+  // while changing what a previously selected answer means.
   const peekSession = (raw = readSaved(LS.session)) => {
     try {
       const saved = JSON.parse(raw);
-      return canResume(saved) ? saved : null;
+      if (!Array.isArray(saved?.order) || saved.order.length > BANK.length) return null;
+      const updated = [];
+      if (saved.revisions !== undefined) {
+        const tags = saved.revisions;
+        if (!Array.isArray(tags) || tags.length !== saved.order.length) return null;
+        for (const [i, id] of saved.order.entries()) {
+          if (!revisions.has(id) || typeof tags[i] !== "string" || !/^\d+-\d+$/.test(tags[i])) return null;
+          if (tags[i] === revisions.get(id)) continue;
+          updated.push(id);
+          if (saved.answers) delete saved.answers[id];
+          if (Array.isArray(saved.shuffleMap?.[id])) {
+            const size = questionsById.get(id).options.length;
+            if (saved.shuffleMap[id].length !== size) {
+              saved.shuffleMap[id] = Array.from({ length: size }, (_, index) => index);
+            }
+          }
+        }
+        if (updated.length) {
+          if (Array.isArray(saved.revealed)) saved.revealed = saved.revealed.filter((id) => !updated.includes(id));
+          saved.idx = saved.order.indexOf(updated[0]);
+        }
+      }
+      return canResume(saved) ? { ...saved, updated } : null;
     } catch { return null; }
   };
 
@@ -411,6 +447,7 @@
     if (sess) {
       const { answered, mismatch } = progress(sess);
       $("statResume").textContent = `${answered}/${sess.order.length}` + (mismatch ? ` · ${mismatch} to check` : "");
+      if (sess.updated.length) $("statResume").textContent += " · " + sess.updated.length + " updated";
       $("resumeRow").classList.remove("hidden");
     } else {
       $("statResume").textContent = "–";
@@ -1095,6 +1132,15 @@
     const raw = readSaved(LS.session);
     const sess = peekSession(raw);
     if (!sess) return refreshStartStats();
+    if (sess.updated.length) {
+      const count = sess.updated.length;
+      const what = count === 1 ? "One question has changed." : count + " questions have changed.";
+      if (!confirm(what + " Resume and clear answers to the updated questions only?")) return;
+      if (readSaved(LS.session) !== raw) {
+        $("replaceNotice").hidden = false;
+        return refreshStartStats();
+      }
+    }
     followQuiz(raw, sess.attemptId);
     startSession(sess);
   };
@@ -1201,6 +1247,7 @@
       });
       if (!response.ok) throw new Error("HTTP " + response.status);
       BANK = validateBank(await response.json());
+      revisions = new Map(BANK.map((q) => [q.id, questionRevision(q)]));
       questionsById = new Map(BANK.map((q) => [q.id, q]));
       refreshStartStats();
       panel.classList.add("hidden");

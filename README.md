@@ -183,3 +183,11 @@ still checks the exact set of selected letters.
 Choose **Answer skipped questions** on the results screen to start a separate
 attempt containing only questions you left blank. The app keeps their order,
 flags and quiz mode. Shuffled answer choices keep their positions. Your previous score stays in history.
+
+## Resuming after a question update
+
+A saved quiz records a short revision code for each selected question. When a
+prompt, answer choice, image reference or answer key changes, **Resume** shows how many questions
+need a fresh answer. Confirm to reopen the first updated question. Other answers,
+flags, elapsed time and question order stay intact. Cancel to leave the save
+untouched. Older saves acquire revision codes on their next successful resume.
