@@ -340,8 +340,7 @@
   }
 
   // Optional illustration attached to a question (ServiceNow UI screenshot).
-  function renderImage(q) {
-    const fig = $("qImage");
+  function renderImage(q, fig = $("qImage"), fullSize = false) {
     fig.innerHTML = "";
     fig.classList.toggle("hidden", !q.image);
     if (!q.image) return;
@@ -354,6 +353,14 @@
     };
     image.src = q.image.split("/").map(encodeURIComponent).join("/");
     fig.appendChild(image);
+    if (fullSize) {
+      const link = el("a", "review-image-link", "Open full-size illustration (new tab)");
+      link.href = image.src;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.setAttribute("aria-label", `Open full-size illustration for question ${q.id} (new tab)`);
+      fig.appendChild(link);
+    }
   }
 
   function renderOptions(q) {
@@ -580,6 +587,11 @@
   function reviewItem(q) {
     const wrap = el("div", "review-item");
     wrap.appendChild(el("div", "review-q", `#${q.id} · ${escapeHtml(displayText(q))}`));
+    if (q.image) {
+      const figure = el("figure", "qimage");
+      renderImage(q, figure, true);
+      wrap.appendChild(figure);
+    }
     const sel = S.answers[q.id] || [];
     const correctTxt = q.correct
       .map((l) => `${l}) ${escapeHtml((q.options.find((o) => o.letter === l) || {}).text || "")}`)

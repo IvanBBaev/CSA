@@ -128,3 +128,21 @@ test("images expose their description, survive a late error, and clear on a text
   assert.ok(figure.classList.contains("hidden"));
   assert.equal(figure.children.length, 0);
 });
+
+test("missed image questions have a full-size link with an accessible name", async () => {
+  const imageQuestion = { ...single, image: "images/one diagram.png", imageAlt: "A star inside a circle." };
+  const get = await boot([imageQuestion, { ...single, id: 12 }], new Map());
+  get("startBtn").click();
+  assert.equal(get("qImage").children.length, 1);
+  get("qOptions").children[0].click();
+  get("finishBtn").click();
+  const [wrong, skipped] = get("reviewList").children;
+  const figure = wrong.children[1].children.find((child) => child.classList.contains("qimage"));
+  const [image, link] = figure.children;
+  assert.equal(image.alt, imageQuestion.imageAlt);
+  assert.equal(link.href, "images/one%20diagram.png");
+  assert.equal(link.target, "_blank");
+  assert.equal(link.rel, "noopener noreferrer");
+  assert.match(link["aria-label"], /question 11 .*new tab/);
+  assert.ok(!skipped.children[1].children.some((child) => child.classList.contains("qimage")));
+});

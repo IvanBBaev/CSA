@@ -250,6 +250,8 @@ a { color: var(--blue); }
 .review-item { border-top: 1px solid var(--border); padding: 14px 0; }
 .review-item:first-child { border-top: none; }
 .review-q { font-weight: 600; margin-bottom: 6px; }
+.review-image-link { display: inline-block; padding: 8px 0; color: var(--text); text-underline-offset: 3px; }
+.review-image-link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .review-line { font-size: 13.5px; margin: 2px 0; }
 .tag-ok { color: var(--green); font-weight: 700; }
 .tag-no { color: var(--red); font-weight: 700; }
