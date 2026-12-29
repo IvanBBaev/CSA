@@ -62,6 +62,15 @@ They are local study aids. Only the most recent attempt's counts by topic are
 kept alongside the scores and included in a backup. Older histories still load.
 After restoring one without topic counts, finish two graded attempts to compare.
 
+## Keyboard layout
+
+The default **Letter shortcuts** setting uses typed letters. Choose **Physical keys**
+to use A–K and Shift+F at their US keyboard positions on another layout.
+If your browser cannot identify key positions, typed letters still work.
+Choose **Off** to reserve letters for assistive tools. The arrows, Enter,
+Escape and button controls still work. This preference stays on this device
+when you transfer a quiz.
+
 ## Using more than one tab
 
 The browser keeps one resumable quiz. If another tab changes or finishes it,
