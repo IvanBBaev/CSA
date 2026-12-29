@@ -349,3 +349,52 @@ test("topic history restores only recognized counts that support the previous sc
   assert.match(next("topicDelta").textContent, /\+30\.0 percentage points/);
   assert.equal(next("topicChanges").children.length, 1);
 });
+
+test("a repeated correct question cannot turn 6/9 into a passing 7/10", async () => {
+  const bank = Array.from({ length: 10 }, (_, i) => ({ ...single, id: i + 1 }));
+  const answers = Object.fromEntries(bank.slice(0, 9).map(({ id }) => [id, [id <= 6 ? "B" : "A"]]));
+  const session = JSON.stringify({ mode: "exam", order: [1, 2, 3, 4, 5, 6, 7, 8, 9, 1], answers });
+  const storage = new Map([["csa.session", session]]);
+  const get = await boot(bank, storage);
+  assert.equal(get("resumeRow").classList.contains("hidden"), true);
+  get("resumeBtn").click();
+  get("finishBtn").click();
+  assert.equal(storage.has(historyKey), false);
+  assert.equal(storage.get("csa.session"), session);
+});
+
+test("restoring never grades stale questions, unknown choices or corrupt option orders", async () => {
+  const original = { mode: "exam", order: [11], answers: { 11: ["B"] } };
+  for (const change of [
+    { order: [] }, { order: [12] }, { idx: -1 }, { idx: 1 }, { elapsed: -1 },
+    { answers: { 11: "B" } }, { answers: { 12: ["B"] } }, { answers: { 11: ["Z"] } },
+    { flagged: [12] }, { revealed: 11 },
+    { shuffleMap: { 11: [0, 0, 1, 2] } }, { shuffleMap: { 11: [0, 1, 2, 4] } },
+  ]) {
+    const session = JSON.stringify({ ...original, ...change });
+    const storage = new Map([["csa.session", session]]);
+    const get = await boot([single], storage);
+    assert.equal(get("resumeRow").classList.contains("hidden"), true, JSON.stringify(change));
+    get("resumeBtn").click();
+    assert.equal(storage.get("csa.session"), session);
+    assert.equal(storage.has(historyKey), false);
+  }
+});
+
+test("a shuffled restore grades the original letters once, even with repeated Finish", async () => {
+  const session = {
+    mode: "exam", order: [12, 11], idx: 1, elapsed: 87, flagged: [12],
+    answers: { 11: ["B"], 12: ["A"] }, shuffleMap: { 11: [2, 1, 0, 3], 12: [3, 2, 1, 0] },
+  };
+  const storage = new Map([["csa.session", JSON.stringify(session)]]);
+  const get = await boot([single, { ...single, id: 12 }], storage);
+  get("resumeBtn").click();
+  assert.deepEqual(get("qOptions").children.map((el) => el.dataset.letter), ["C", "B", "A", "D"]);
+  assert.equal(get("qOptions").children[1].classList.contains("selected"), true);
+  get("finishBtn").click();
+  get("finishBtn").click();
+  assert.equal(get("scorePct").textContent, "50%");
+  assert.equal(JSON.parse(storage.get(historyKey)).attempts, 1);
+  assert.deepEqual(JSON.parse(storage.get(historyKey)).history, [50]);
+  assert.equal(storage.has("csa.session"), false);
+});

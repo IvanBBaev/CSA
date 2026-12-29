@@ -210,9 +210,49 @@
     localStorage.setItem(LS.session, JSON.stringify(slim));
   };
   const clearSession = () => localStorage.removeItem(LS.session);
+  // A repeated question would count twice towards the pass mark. Check the
+  // whole saved order against this bank before restoring any of the answers.
+  function canResume(saved) {
+    if (!saved || !["practice", "exam"].includes(saved.mode)) return false;
+    const { order, idx = 0, elapsed = 0, answers = {}, shuffleMap = {}, flagged = [], revealed = [] } = saved;
+    if (!Array.isArray(order) || !order.length || order.length > BANK.length) return false;
+    if (!Number.isInteger(idx) || idx < 0 || idx >= order.length) return false;
+    if (!Number.isSafeInteger(elapsed) || elapsed < 0) return false;
+    if (saved.showCounts !== undefined && typeof saved.showCounts !== "boolean") return false;
+    const bank = new Map(BANK.map((q) => [q.id, q]));
+    const selected = new Map();
+    for (const id of order) {
+      if (selected.has(String(id)) || !bank.has(id)) return false;
+      selected.set(String(id), bank.get(id));
+    }
+    for (const ids of [flagged, revealed]) {
+      if (!Array.isArray(ids) || !ids.every((id) => bank.has(id) && selected.has(String(id)))) return false;
+    }
+    for (const values of [answers, shuffleMap]) {
+      if (!values || typeof values !== "object" || Array.isArray(values)) return false;
+    }
+    for (const [id, letters] of Object.entries(answers)) {
+      const q = selected.get(id);
+      if (!q || !Array.isArray(letters) || !letters.length) return false;
+      if (q.type === "single" && letters.length !== 1) return false;
+      // Do not deduplicate multi-select answers into a correct answer.
+      if (!letters.every((letter) => q.options.some((option) => option.letter === letter))) return false;
+    }
+    const permutations = Object.entries(shuffleMap);
+    if (permutations.length && permutations.length !== selected.size) return false;
+    for (const [id, indices] of permutations) {
+      const size = selected.get(id)?.options.length;
+      if (!size || !Array.isArray(indices) || indices.length !== size || new Set(indices).size !== size) return false;
+      if (!indices.every((index) => Number.isInteger(index) && index >= 0 && index < size)) return false;
+    }
+    return true;
+  }
+
   const peekSession = () => {
-    try { return JSON.parse(localStorage.getItem(LS.session)); }
-    catch { return null; }
+    try {
+      const saved = JSON.parse(localStorage.getItem(LS.session));
+      return canResume(saved) ? saved : null;
+    } catch { return null; }
   };
 
   // ---------- theme ----------
@@ -633,6 +673,7 @@
   }
 
   function finish() {
+    if (!S || S.finished) return;
     const unanswered = S.order.filter((id) => {
       const sel = S.answers[id];
       return !sel || !sel.length;
