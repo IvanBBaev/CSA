@@ -77,6 +77,11 @@ A damaged entry cannot stop grading. Backup imports still require valid data.
 
 ## Quiz time
 
+Choose **Pause** to hide the current question and stop the clock. **Continue
+quiz** returns to the same answers and flags without changing the order.
+**Return home** takes you to the start screen. If another tab has replaced
+your attempt, leaving it requires confirmation.
+
 Time runs while the quiz is open, including when a browser delays timer
 updates in another tab. Returning home stops the clock. Resuming carries
 over partial seconds, so opening the same attempt again never rounds each

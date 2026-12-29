@@ -55,7 +55,7 @@ async function boot(bank, storage) {
     return node;
   }
   function get(id) {
-    if (!nodes.has(id)) nodes.set(id, createElement(id.endsWith("Btn") ? "button" : "div"));
+    if (!nodes.has(id)) nodes.set(id, createElement((id.endsWith("Btn") || id === "homeBrand") ? "button" : "div"));
     return nodes.get(id);
   }
   get("incSingle").checked = get("incMulti").checked = true;
@@ -1227,4 +1227,54 @@ test("backwards clock readings cannot invent elapsed time or invalidate a saved 
   const latest = JSON.parse(storage.get(key));
   assert.equal(latest.elapsed, Number.MAX_SAFE_INTEGER);
   assert.equal(latest.fractionMs ?? 0, 0);
+});
+
+test("pause hides the question, saves fractions and resumes the same attempt explicitly", async () => {
+  const storage = new Map();
+  const get = await boot([single], storage);
+  get("startBtn").click();
+  get("qOptions").children[1].click();
+  const key = "csa.session";
+  get.advance(3750);
+  get("pauseBtn").click();
+  assert.equal(get("screen-quiz").classList.contains("hidden"), true);
+  assert.equal(get("screen-paused").classList.contains("hidden"), false);
+  assert.equal(get.focused(), get("pausedTitle"));
+  assert.equal(get("pausedInfo").textContent, "Question 1 of 1 · Time 0:03");
+  const paused = JSON.parse(storage.get(key));
+  assert.equal(paused.fractionMs, 750);
+  get.tick(90000);
+  assert.deepEqual(JSON.parse(storage.get(key)), paused);
+  get("continueBtn").click();
+  assert.equal(get("screen-paused").classList.contains("hidden"), true);
+  assert.equal(get("screen-quiz").classList.contains("hidden"), false);
+  assert.equal(get.focused(), get("qText"));
+  get.tick(250);
+  assert.equal(get("timer").textContent, "0:04");
+  assert.deepEqual(paused.answers, { 11: ["B"] });
+  get("pauseBtn").click();
+  get("pauseHomeBtn").click();
+  assert.equal(get.focused(), get("resumeBtn"));
+  get("resumeBtn").click();
+  assert.equal(JSON.parse(storage.get(key)).attemptId, paused.attemptId);
+  get("finishBtn").click();
+  assert.equal(get("scorePct").textContent, "100%");
+  assert.equal(get("rTime").textContent, "0:04");
+});
+
+test("cancel leaving a paused quiz that another tab has replaced", async () => {
+  const storage = new Map();
+  const get = await boot([single], storage);
+  get("startBtn").click();
+  const key = "csa.session";
+  get("pauseBtn").click();
+  const newer = JSON.stringify({ ...JSON.parse(storage.get(key)), attemptId: "911-2" });
+  storage.set(key, newer);
+  get.confirm = (message) => { assert.match(message, /without saving/); return false; };
+  get("pauseHomeBtn").click();
+  assert.equal(get("screen-paused").classList.contains("hidden"), false);
+  get("continueBtn").click();
+  assert.equal(get("sessionNotice").hidden, false);
+  get.tick(6000);
+  assert.equal(storage.get(key), newer);
 });

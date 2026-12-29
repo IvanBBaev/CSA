@@ -1234,16 +1234,38 @@
     followQuiz(raw, sess.attemptId);
     startSession(sess);
   };
+  // Keep the question DOM and partial answers in place while the quiz is
+  // hidden. Resuming the same tab must not restart or reshuffle anything.
+  $("pauseBtn").onclick = () => {
+    if (!S || S.finished || !clock) return;
+    saveSession();
+    stopTimer();
+    $("pausedInfo").textContent = `Question ${S.idx + 1} of ${S.order.length} · Time ${fmtTime(S.elapsed)}`;
+    show("paused");
+    $("pausedTitle").focus();
+  };
+  $("continueBtn").onclick = () => {
+    if (!S || S.finished || $("screen-paused").classList.contains("hidden")) return;
+    canSaveQuiz();
+    show("quiz");
+    startTimer();
+    $("qText").focus();
+  };
+  $("pauseHomeBtn").onclick = () => $("homeBrand").click();
+
   $("homeBrand").onclick = () => {
     if (!BANK.length) {
       if (!$("bankRetryBtn").disabled) $("bankRetryBtn").focus();
       return;
     }
     saveSession();
+    if (S && !S.finished && savedQuiz === undefined &&
+        !confirm("Another tab changed the saved quiz. Leave this attempt without saving it?")) return;
     stopTimer();
     S = null;
     refreshStartStats();
     show("start");
+    ($("resumeRow").classList.contains("hidden") ? $("startBtn") : $("resumeBtn")).focus();
   };
 
   // ---------- keyboard ----------
@@ -1271,7 +1293,7 @@
 
   // ---------- screen switch ----------
   function show(name) {
-    ["start", "quiz", "results"].forEach((s) =>
+    ["start", "quiz", "paused", "results"].forEach((s) =>
       $("screen-" + s).classList.toggle("hidden", s !== name)
     );
   }

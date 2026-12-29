@@ -10,10 +10,10 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand" id="homeBrand" title="Home">
-      <span class="logo">?</span>
+    <button type="button" class="brand" id="homeBrand" title="Home" aria-label="CSA Practice home">
+      <span class="logo" aria-hidden="true">?</span>
       <span>CSA Practice <small>· ServiceNow</small></span>
-    </div>
+    </button>
     <div class="spacer"></div>
     <a class="support-link" href="https://ko-fi.com/ivanbbaev" target="_blank" rel="noopener noreferrer" title="Support on Ko-fi">&#9749; <span>Support</span></a>
     <a class="support-link" href="https://donatr.ee/ivanbbaev/" target="_blank" rel="noopener noreferrer" title="Donate via Donatree">&#128154; <span>Donate</span></a>
@@ -101,6 +101,15 @@
       <p class="kbd-hint">Shortcuts in quiz: <span class="kbd">A–K</span> select · <span class="kbd">→</span>/<span class="kbd">Enter</span> next · <span class="kbd">←</span> back · <span class="kbd">Shift+F</span> flag</p>
     </section>
 
+    <section id="screen-paused" class="card hidden" aria-labelledby="pausedTitle">
+      <h2 id="pausedTitle" tabindex="-1" aria-describedby="pausedInfo">Quiz paused</h2>
+      <p id="pausedInfo"></p>
+      <div class="row-actions">
+        <button type="button" class="btn-primary" id="continueBtn">Continue quiz</button>
+        <button type="button" class="btn-ghost" id="pauseHomeBtn">Return home</button>
+      </div>
+    </section>
+
     <!-- ========== QUIZ SCREEN ========== -->
     <section id="screen-quiz" class="hidden">
       <p id="sessionNotice" role="status" hidden>
@@ -113,6 +122,7 @@
           <div class="bar"><i id="progBar" style="width:0%"></i></div>
         </div>
         <div class="timer" id="timer">00:00</div>
+        <button type="button" class="btn-ghost" id="pauseBtn">Pause</button>
       </div>
 
       <div class="card qcard">
