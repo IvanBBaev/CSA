@@ -2573,10 +2573,12 @@ function practiceBox(entry) {
 async function selectedPracticeReview() {
   const bank = [single, { ...single, id: 22 }, { ...single, id: 23, image: "images/one.png", imageAlt: "Circle" }];
   const answers = { 11: ["B"], 22: ["A"] };
-  const shuffleMap = { 23: [3, 0, 1, 2] };
+  // Original attempt shuffles all three questions. The selected set drops 11.
+  const shuffleMap = { 22: [2, 1, 0, 3], 23: [3, 0, 1, 2] };
   const key = "csa.session";
   const storage = new Map([[key, JSON.stringify({
-    mode: "exam", order: [23, 11, 22], answers, flagged: [11, 22], shuffleMap,
+    mode: "exam", order: [23, 11, 22], answers, flagged: [11, 22],
+    shuffleMap: { 11: [1, 0, 2, 3], ...shuffleMap },
   })]]);
   const get = await boot(bank, storage);
   const focused = get.focused;
@@ -3012,7 +3014,7 @@ test("reverse one choice per question without changing shuffled options or saved
   const one = { ...sample, id: 43, type: "single", text: "Which number is even?", correct: ["B"] };
   const storage = new Map([[key, JSON.stringify({
     mode: "exam", order: [42, 43], answers: { 42: ["C"] }, flagged: [42],
-    shuffleMap: { 42: [2, 1, 0] },
+    shuffleMap: { 42: [2, 1, 0], 43: [0, 1, 2] },
   })]]);
   const get = await boot([sample, one], storage);
   get("resumeBtn").click();
