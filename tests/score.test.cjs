@@ -502,6 +502,8 @@ test("Enter activates focused options, Check and overview buttons without advanc
   assert.equal(get.focused(), get("feedback"));
   assert.equal(get("progLabel").textContent, "Question 2 of 2");
   get.press("Enter");
+  assert.equal(get.focused(), get("nextBtn"));
+  get.press("Enter");
   assert.equal(get("scorePct").textContent, "100%");
 });
 
@@ -1894,4 +1896,26 @@ test("the latest topic comparison and the score table must describe the same gra
   const next = await finishTopics(storage, [single], { 11: ["B"] });
   assert.match(next("topicDelta").textContent, /Complete another graded attempt/);
   assert.deepEqual(JSON.parse(storage.get(historyKey)).tallies[43], [7, 3, 2]);
+});
+
+test("advancing at the end of an exam focuses Finish until a deliberate activation", async () => {
+  const storage = new Map();
+  const get = await boot([single], storage);
+  const exam = element();
+  exam.dataset.mode = "exam";
+  get("modeSeg").onclick({ target: { closest: () => exam } });
+  get("startBtn").click();
+  get.press("ArrowRight");
+  assert.equal(get.focused(), get("nextBtn"));
+  get("qOptions").children[1].focus();
+  get.press("Enter");
+  get.press("ArrowRight");
+  get.press("ArrowRight");
+  get.press("Enter", { repeat: true });
+  assert.equal(get.focused(), get("nextBtn"));
+  assert.equal(get("screen-quiz").classList.contains("hidden"), false);
+  assert.ok(storage.has("csa.session"));
+  get.press("Enter");
+  assert.equal(get("scorePct").textContent, "100%");
+  assert.equal(storage.has("csa.session"), false);
 });

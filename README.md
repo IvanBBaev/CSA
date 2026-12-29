@@ -34,6 +34,7 @@ Either type can be toggled off on the start screen.
 - Keyboard shortcuts: `A–K` select · `→`/`Enter` next · `←` back · `Shift+F` flag.
   Plain `F` flags a question only when there is no option F. Pressing Enter on
   a button activates that button. Shortcuts act once per key press.
+  On the last question, the next-question shortcut focuses Finish. Press Enter or Space on Finish to submit.
 - Light/dark theme.
 
 Everything is client-side (vanilla HTML/CSS/JS + a static `questions.json`);

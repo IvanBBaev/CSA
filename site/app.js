@@ -1671,8 +1671,12 @@
     let action;
     if (k === "F" && (e.shiftKey || !option)) action = () => $("flagBtn").click();
     else if (option) action = () => selectOption(q, k);
-    else if (e.key === "ArrowRight" || e.key === "Enter") action = () => $("nextBtn").click();
-    else if (e.key === "ArrowLeft") action = () => go(-1);
+    else if (e.key === "ArrowRight" || e.key === "Enter") {
+      action = () => {
+        if (S.idx === S.order.length - 1) $("nextBtn").focus();
+        else go(1);
+      };
+    } else if (e.key === "ArrowLeft") action = () => go(-1);
     else return;
     e.preventDefault();
     if (!e.repeat) action();
