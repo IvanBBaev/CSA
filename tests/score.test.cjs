@@ -942,3 +942,40 @@ test("a checked practice answer is no longer editable or unfinished", async () =
   get("homeBrand").click();
   assert.equal(get("statResume").textContent, "1/1");
 });
+
+test("skipped questions keep their own order, shuffled options and flags as a new resumable attempt", async () => {
+  const bank = [single, { ...single, id: 12, text: "Square?" }, { ...single, id: 13, text: "Star?" }];
+  const saved = {
+    order: [13, 11, 12], mode: "exam", elapsed: 17, answers: { 11: ["A"] }, flagged: [11, 12],
+    shuffleMap: { 13: [3, 2, 1, 0], 11: [0, 1, 3, 2], 12: [2, 0, 1, 3] },
+  };
+  const key = "csa.session";
+  const storage = new Map([[key, JSON.stringify(saved)]]);
+  const get = await boot(bank, storage);
+  get("resumeBtn").click();
+  get("finishBtn").click();
+  const previous = storage.get("csa.stats");
+  assert.equal(get("rSkipped").textContent, 2);
+  assert.equal(get("retrySkippedBtn").textContent, "Answer skipped questions (2)");
+  get("retrySkippedBtn").click();
+  const next = JSON.parse(storage.get(key));
+  assert.deepEqual(next.order, [13, 12]);
+  assert.deepEqual(next.flagged, [12]);
+  assert.deepEqual(next.shuffleMap, { 13: [3, 2, 1, 0], 12: [2, 0, 1, 3] });
+  assert.equal(next.elapsed, 0);
+  assert.equal(next.mode, "exam");
+  assert.deepEqual(next.answers, {});
+  assert.equal(storage.get("csa.stats"), previous);
+  const resumed = await boot(bank, storage);
+  resumed("resumeBtn").click();
+  assert.equal(resumed("qOptions").children[0].dataset.letter, "D");
+  resumed("qOptions").children[2].click();
+  resumed("nextBtn").click();
+  assert.equal(resumed("flagBtn")["aria-pressed"], "true");
+  resumed("qOptions").children[2].click();
+  resumed("finishBtn").click();
+  assert.equal(resumed("rCorrect").textContent, 2);
+  assert.equal(resumed("retrySkippedBtn").disabled, true);
+  assert.equal(resumed("retrySkippedBtn").classList.contains("hidden"), true);
+  assert.equal(JSON.parse(storage.get("csa.stats")).attempts, 2);
+});

@@ -983,6 +983,10 @@
     const wrongs = S.order.filter((id) => gradeOne(qById(id)) === "wrong");
     const skips = S.order.filter((id) => gradeOne(qById(id)) === "skip");
     const flagged = S.order.filter((id) => S.flagged.has(id));
+    const skipped = $("retrySkippedBtn");
+    skipped.classList.toggle("hidden", !skips.length);
+    skipped.disabled = !skips.length;
+    skipped.textContent = `Answer skipped questions (${skips.length})`;
     const retry = $("retryFlaggedBtn");
     retry.classList.toggle("hidden", !flagged.length);
     retry.disabled = !flagged.length;
@@ -1042,11 +1046,18 @@
   }
 
   // ---------- results actions ----------
-  function retryQuestions(ids) {
+  function retryQuestions(ids, { keepOrder = false } = {}) {
     if (!replaceQuiz()) return;
+    const shuffleMap = {};
+    if (keepOrder) {
+      for (const id of ids) {
+        if (S.shuffleMap[id]) shuffleMap[id] = S.shuffleMap[id];
+      }
+    }
     S = {
-      mode: S.mode, order: shuffle(ids), answers: {}, flagged: new Set(),
-      idx: 0, elapsed: 0, shuffleMap: {}, finished: false, revealed: new Set(),
+      mode: S.mode, order: keepOrder ? ids : shuffle(ids), answers: {},
+      flagged: new Set(keepOrder ? ids.filter((id) => S.flagged.has(id)) : []),
+      idx: 0, elapsed: 0, shuffleMap, finished: false, revealed: new Set(),
       showCounts: S.showCounts,
     };
     show("quiz"); startTimer(); renderQuestion(); saveSession();
@@ -1056,6 +1067,11 @@
     const wrongs = S.order.filter((id) => gradeOne(qById(id)) === "wrong");
     if (!wrongs.length) { toast("No wrong answers to retry 🎉"); return; }
     retryQuestions(wrongs);
+  };
+  $("retrySkippedBtn").onclick = () => {
+    if (!S?.finished) return;
+    const skipped = S.order.filter((id) => gradeOne(qById(id)) === "skip");
+    if (skipped.length) retryQuestions(skipped, { keepOrder: true });
   };
   $("retryFlaggedBtn").onclick = () => {
     if (!S?.finished) return;

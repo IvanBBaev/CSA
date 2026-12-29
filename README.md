@@ -177,3 +177,9 @@ With **Show number of correct answers** enabled, the overview also marks
 questions with too few or too many selections. The exam asks before grading
 those answers. Turn the option off to hide count hints everywhere. Grading
 still checks the exact set of selected letters.
+
+## Return to skipped questions
+
+Choose **Answer skipped questions** on the results screen to start a separate
+attempt containing only questions you left blank. The app keeps their order,
+flags and quiz mode. Shuffled answer choices keep their positions. Your previous score stays in history.
