@@ -73,6 +73,20 @@ class SelectionCountTest(unittest.TestCase):
                 self.assertEqual(row["type"], "multi")
                 self.assertEqual(row["options"][-1]["text"], "Ring")
 
+    def test_all_instructions_must_agree_even_when_the_last_one_matches_the_key(self):
+        def read(prompt):
+            return self.row(prompt, "Correct Answer: A,C")
+
+        self.assertEqual(read("Select two colors. (Choose 2).")["correct"], ["A", "C"])
+        for prompt in [
+            "Select three colors. (Choose two.)",
+            "Choose 1 color. (Select 2).",
+            "Pick colors. (Choose one.) (Select two.)",
+            "Pick colors. (Choose 3).",
+        ]:
+            with self.subTest(prompt=prompt), self.assertRaisesRegex(ValueError, "Question #"):
+                read(prompt)
+
     def test_four_and_five_choices_are_checked_exactly(self):
         for hint, key in [("Choose four.", "ACDE"), ("select 4", "ABCD"), ("Choose FIVE.", "ABCDE")]:
             with self.subTest(hint=hint):

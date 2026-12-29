@@ -153,17 +153,24 @@
   }
 
   // Trailing "(Choose two.)" style hint on multi-answer questions.
-  const HINT_RE = /\s*\(\s*(?:choose|select)\s+[^)]*\)\s*$/i;
+  const HINT_RE = /\s*\(\s*(?:choose|select)\b([^)]*)\)\s*\.?\s*$/i;
+  const COUNTS = "one two three four five six seven eight nine ten eleven".split(" ");
+
+  function withoutHints(text) {
+    let hint;
+    while ((hint = text.match(HINT_RE))) text = text.slice(0, hint.index);
+    return text;
+  }
 
   // Question text as shown to the user: the answer-count hint is hidden unless
   // the current session opted in via the "Show number of correct answers" box.
   const displayText = (q) =>
-    S && S.showCounts ? q.text : q.text.replace(HINT_RE, "");
+    S && S.showCounts ? q.text : withoutHints(q.text);
 
   // Normalized stem used for duplicate detection: drop the answer-count hint,
   // lowercase, and collapse whitespace so wording-identical items collapse.
   const normKey = (q) =>
-    q.text.replace(HINT_RE, "").toLowerCase().replace(/\s+/g, " ").trim();
+    withoutHints(q.text).toLowerCase().replace(/\s+/g, " ").trim();
 
   // Keep the first occurrence of each distinct question stem.
   function dedupeQuestions(pool) {
@@ -1694,16 +1701,18 @@
   applyTheme(readSaved(LS.theme) || "dark", false);
   applyLetterMode(readSaved(LS.letterMode));
   function selectionCount(prompt) {
-    const words = "one two three four five six seven eight nine ten eleven".split(" ");
-    const hint = prompt.match(/\(\s*(?:choose|select)\s+([^)]*)\)\s*$/i);
-    const token = hint
-      ? hint[1].trim().replace(/\.$/, "").trim()
-      : prompt.trim().match(/^(?:choose|select)\s+(\w+)\b/i)?.[1];
-    if (token === undefined) return null;
-    const value = words.indexOf(token.toLowerCase()) + 1;
-    if (value) return value;
-    if (/^(?:[1-9]|1[01])$/.test(token)) return Number(token);
-    return hint || /^\d+$/.test(token) ? NaN : null;
+    const first = prompt.trim().match(/^(?:choose|select)\s+(\w+)\b/i)?.[1].toLowerCase();
+    const tokens = COUNTS.includes(first) || /^\d+$/.test(first) ? [first] : [];
+    for (let hint; (hint = prompt.match(HINT_RE)); prompt = prompt.slice(0, hint.index)) {
+      tokens.push(hint[1].trim().toLowerCase().replace(/\.$/, "").trim());
+    }
+    let count = null;
+    for (const token of tokens) {
+      const value = /^(?:[1-9]|1[01])$/.test(token) ? Number(token) : COUNTS.indexOf(token) + 1;
+      if (!value || (count !== null && value !== count)) return NaN;
+      count = value;
+    }
+    return count;
   }
 
   function validateBank(questions) {

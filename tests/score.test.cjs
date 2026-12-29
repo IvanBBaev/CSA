@@ -761,6 +761,9 @@ test("an invalid answer or missing illustration description does not displace a 
     [{ ...single, type: "multi", correct: ["B", "B"] }],
     [{ ...single, text: "Find shapes. (Choose four.)", type: "multi", correct: ["A", "B", "C"] }],
     [{ ...single, text: "Select 2 shapes." }], [{ ...single, text: "Find shapes. (Choose 0.)" }],
+    [{ ...single, text: "Choose two colors. (Select one.)" }],
+    [{ ...single, text: "Pick colors. (Choose 2.) (Select one.)" }],
+    [{ ...single, text: "Pick colors. (Select two)." }],
     [{ ...single, options: [options[0], options[2]], correct: ["A"] }],
     [{ ...single, correct: ["K"] }], [{ ...single, options: [options[0], options[0]] }],
     [{ ...single, image: "images/item.png" }],
@@ -1918,4 +1921,14 @@ test("advancing at the end of an exam focuses Finish until a deliberate activati
   get.press("Enter");
   assert.equal(get("scorePct").textContent, "100%");
   assert.equal(storage.has("csa.session"), false);
+});
+
+test("repeated matching count hints may load but stay hidden as a group", async () => {
+  const text = "Pick a shape. (Select 1). (Choose one.)";
+  for (const show of [false, true]) {
+    const get = await boot([{ ...single, text }], new Map());
+    get("showCounts").checked = show;
+    get("startBtn").click();
+    assert.equal(get("qText").innerHTML, show ? text : "Pick a shape.");
+  }
 });

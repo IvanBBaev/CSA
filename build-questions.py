@@ -17,22 +17,30 @@ COUNTS = "one two three four five six seven eight nine ten eleven".split()
 
 
 def expected_count(stem, number):
-    """Interpret a printed count without inferring one from the answer key."""
-    hint = re.search(r"\(\s*(?:choose|select)\s+([^)]*)\)\s*$", stem, re.I)
-    if hint:
-        token = re.sub(r"\.$", "", hint.group(1).strip().lower()).strip()
-    else:
-        leading = re.match(r"(?:choose|select)\s+(\w+)\b", stem, re.I)
-        if not leading:
-            return None
+    """Check all printed counts independently, including repeated trailing hints."""
+    tokens = []
+    leading = re.match(r"(?:choose|select)\s+(\w+)\b", stem.strip(), re.I)
+    if leading:
         token = leading.group(1).lower()
-        if token not in COUNTS and not token.isdecimal():
-            return None
-    if token in COUNTS:
-        return COUNTS.index(token) + 1
-    if re.fullmatch(r"[1-9]|1[01]", token):
-        return int(token)
-    raise ValueError(f"Question #{number} has an invalid selection count.")
+        if token in COUNTS or token.isdecimal():
+            tokens.append(token)
+    while True:
+        hint = re.search(r"\(\s*(?:choose|select)\b([^)]*)\)\s*\.?\s*$", stem, re.I)
+        if not hint:
+            break
+        tokens.append(re.sub(r"\.$", "", hint.group(1).strip().lower()).strip())
+        stem = stem[:hint.start()]
+    counts = set()
+    for token in tokens:
+        if token in COUNTS:
+            counts.add(COUNTS.index(token) + 1)
+        elif re.fullmatch(r"[1-9]|1[01]", token):
+            counts.add(int(token))
+        else:
+            raise ValueError(f"Question #{number} has an invalid selection count.")
+    if len(counts) > 1:
+        raise ValueError(f"Question #{number} has conflicting selection counts.")
+    return counts.pop() if counts else None
 
 
 def read_key(body, markers, stem, number):
