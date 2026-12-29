@@ -169,3 +169,11 @@ If the question list cannot be loaded, choose **Try again**. The app requests
 a fresh copy without reloading the page. A stalled request times out after
 20 seconds. A failed request keeps stored scores and answers. A successful retry focuses **Resume** when a saved quiz is
 available and **Start** otherwise.
+
+## Find unfinished questions
+
+Use **Overview → Next unfinished** to return to a skipped question in quiz order.
+With **Show number of correct answers** enabled, the overview also marks
+questions with too few or too many selections. The exam asks before grading
+those answers. Turn the option off to hide count hints everywhere. Grading
+still checks the exact set of selected letters.

@@ -869,3 +869,76 @@ test("a replacement confirmation cannot discard a more recent edit from another 
   assert.equal(first("replaceNotice").hidden, true);
   assert.equal(first("flagBtn")["aria-pressed"], "true");
 });
+
+test("next unfinished wraps, retains a flagged partial answer and warns before an incomplete exam", async () => {
+  const saved = {
+    order: [11, 23], idx: 1, mode: "exam", showCounts: true, flagged: [23], answers: { 23: ["A"] },
+  };
+  const storage = new Map([["csa.session", JSON.stringify(saved)]]);
+  const get = await boot([single, { id: 23, type: "multi", text: "Pick the shapes. (Choose two.)", options, correct: ["A", "C"] }], storage);
+  assert.equal(get("statResume").textContent, "0/2 · 1 to check");
+  get("resumeBtn").click();
+  get("gridToggle").click();
+  assert.equal(get("gridToggle")["aria-expanded"], "true");
+  assert.equal(get("choiceCount").textContent, "1 selected · choose 2");
+  assert.equal(get("grid").children[1]["aria-label"], "Question 2, check selection count, flagged");
+  assert.equal(get("grid").children[1].classList.contains("count-mismatch"), true);
+  let prompts = [];
+  get.confirm = (question) => { prompts.push(question); return false; };
+  get("finishBtn").click();
+  assert.match(prompts[0], /1 unanswered and 1 with the wrong number/);
+  assert.equal(storage.has("csa.stats"), false);
+  get("nextOpenBtn").click();
+  assert.equal(get.focused(), get("qText"));
+  assert.equal(JSON.parse(storage.get("csa.session")).idx, 0);
+  assert.equal(get("choiceCount").hidden, true);
+  get("qOptions").children[1].click();
+  get("nextOpenBtn").click();
+  assert.equal(JSON.parse(storage.get("csa.session")).idx, 1);
+  assert.equal(get("qOptions").children[0]["aria-pressed"], "true");
+  get("qOptions").children[1].click();
+  // Right count, wrong combination. Navigation must not disclose correctness.
+  assert.equal(get("nextOpenBtn").disabled, true);
+  get("qOptions").children[2].click();
+  assert.equal(get("nextOpenBtn").disabled, false);
+  assert.equal(get("choiceCount").textContent, "3 selected · choose 2");
+  get("finishBtn").click();
+  assert.match(prompts[1], /^1 with the wrong number/);
+  get("qOptions").children[1].click();
+  assert.equal(get("nextOpenBtn").disabled, true);
+  get("finishBtn").click();
+  assert.equal(prompts.length, 2);
+  assert.equal(get("rCorrect").textContent, 2);
+});
+
+test("hidden counts do not leak through resume, progress, the grid or grading prompts", async () => {
+  const saved = { order: [23], mode: "exam", showCounts: false, answers: { 23: ["A"] } };
+  const storage = new Map([["csa.session", JSON.stringify(saved)]]);
+  const get = await boot([{ id: 23, type: "multi", text: "Pick the shapes. (Choose two.)", options, correct: ["A", "C"] }], storage);
+  assert.equal(get("statResume").textContent, "1/1");
+  get("resumeBtn").click();
+  get("gridToggle").click();
+  assert.equal(get("choiceCount").textContent, "");
+  assert.equal(get("countLegend").classList.contains("hidden"), true);
+  assert.equal(get("answeredLabel").textContent, "1 answered");
+  assert.equal(get("grid").children[0]["aria-label"], "Question 1, answered");
+  assert.equal(get("nextOpenBtn").disabled, true);
+  get.confirm = () => assert.fail("hidden count hint");
+  get("finishBtn").click();
+  assert.equal(get("rWrong").textContent, 1);
+});
+
+test("a checked practice answer is no longer editable or unfinished", async () => {
+  const storage = new Map();
+  const get = await boot([{ id: 23, type: "multi", text: "Pick the shapes. (Choose two.)", options, correct: ["A", "C"] }], storage);
+  get("showCounts").checked = true;
+  get("startBtn").click();
+  get("gridToggle").click();
+  get("qOptions").children[0].click();
+  assert.equal(get("nextOpenBtn").disabled, false);
+  get("feedback").children[0].click();
+  assert.equal(get("choiceCount").hidden, true);
+  assert.equal(get("nextOpenBtn").disabled, true);
+  get("homeBrand").click();
+  assert.equal(get("statResume").textContent, "1/1");
+});

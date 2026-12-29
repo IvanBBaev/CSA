@@ -409,8 +409,8 @@
     renderHistory(st.history, st.histAt, st.attempts);
     const sess = peekSession();
     if (sess) {
-      const answered = Object.keys(sess.answers || {}).length;
-      $("statResume").textContent = `${answered}/${sess.order.length}`;
+      const { answered, mismatch } = progress(sess);
+      $("statResume").textContent = `${answered}/${sess.order.length}` + (mismatch ? ` · ${mismatch} to check` : "");
       $("resumeRow").classList.remove("hidden");
     } else {
       $("statResume").textContent = "–";
@@ -573,7 +573,8 @@
   const stopTimer = () => { if (timerInt) clearInterval(timerInt); timerInt = null; };
 
   // ---------- question access ----------
-  const qById = (id) => BANK.find((q) => q.id === id);
+  let questionsById = new Map();
+  const qById = (id) => questionsById.get(id);
   const curQ = () => qById(S.order[S.idx]);
 
   function orderedOptions(q) {
@@ -598,8 +599,7 @@
     const total = S.order.length;
 
     $("progLabel").textContent = `Question ${S.idx + 1} of ${total}`;
-    const answered = Object.keys(S.answers).length;
-    $("answeredLabel").textContent = `${answered} answered`;
+    updateAnsweredLabel();
     $("progBar").style.width = `${((S.idx + 1) / total) * 100}%`;
 
     renderBadges(q);
@@ -711,8 +711,35 @@
     saveSession();
   }
 
+  // Count hints are opt-in. The overview, resume screen and confirmation
+  // must not reveal the answer length when the question hides it.
+  function answerState(session, id) {
+    const selected = session.answers?.[id]?.length || 0;
+    if (!selected) return "unanswered";
+    if (!session.showCounts) return "answered";
+    const q = qById(id);
+    if (q.type !== "multi" || selected === q.correct.length) return "answered";
+    if (session.mode === "practice") {
+      const shown = session.revealed;
+      if (!shown || (Array.isArray(shown) ? shown.includes(id) : shown.has(id))) return "answered";
+    }
+    return "mismatch";
+  }
+
+  function progress(session) {
+    const counts = { answered: 0, unanswered: 0, mismatch: 0 };
+    for (const id of session.order) counts[answerState(session, id)]++;
+    return counts;
+  }
+
   function updateAnsweredLabel() {
-    $("answeredLabel").textContent = `${Object.keys(S.answers).length} answered`;
+    const { answered, mismatch } = progress(S);
+    $("answeredLabel").textContent = `${answered} answered` + (mismatch ? ` · ${mismatch} to check` : "");
+    const q = curQ();
+    const hint = $("choiceCount");
+    const visible = S.showCounts && q.type === "multi" && !(S.mode === "practice" && S.revealed.has(q.id));
+    hint.hidden = !visible;
+    hint.textContent = visible ? `${S.answers[q.id]?.length || 0} selected · choose ${q.correct.length}` : "";
   }
 
   function renderFeedback(q) {
@@ -732,6 +759,8 @@
           S.revealed.add(q.id);
           renderOptions(q);
           renderFeedback(q);
+          updateAnsweredLabel();
+          if (!$("gridPanel").classList.contains("hidden")) renderGrid();
           saveSession();
           fb.focus();
         };
@@ -774,20 +803,35 @@
   $("gridToggle").onclick = () => {
     const p = $("gridPanel");
     p.classList.toggle("hidden");
-    if (!p.classList.contains("hidden")) { renderGrid(); p.scrollIntoView({ behavior: "smooth" }); }
+    const open = !p.classList.contains("hidden");
+    $("gridToggle").setAttribute("aria-expanded", String(open));
+    if (open) { renderGrid(); p.scrollIntoView({ behavior: "smooth" }); }
   };
   $("finishBtn").onclick = () => finish();
+
+  $("nextOpenBtn").onclick = () => {
+    for (let step = 1; step <= S.order.length; step++) {
+      const index = (S.idx + step) % S.order.length;
+      if (answerState(S, S.order[index]) !== "answered") {
+        go(index - S.idx);
+        return;
+      }
+    }
+  };
 
   function renderGrid() {
     const g = $("grid");
     const focusIndex = [...g.children].indexOf(document.activeElement);
     g.innerHTML = "";
+    $("nextOpenBtn").disabled = S.order.every((id) => answerState(S, id) === "answered");
+    $("countLegend").classList.toggle("hidden", !S.showCounts);
     S.order.forEach((id, i) => {
       const c = el("button", "gcell", String(i + 1));
-      if (S.answers[id]) c.classList.add("answered");
+      const state = answerState(S, id);
+      c.classList.add(state === "mismatch" ? "count-mismatch" : state);
       if (S.flagged.has(id)) c.classList.add("flagged");
-      const state = S.answers[id] ? "answered" : "unanswered";
-      c.setAttribute("aria-label", `Question ${i + 1}, ${state}${S.flagged.has(id) ? ", flagged" : ""}`);
+      const label = state === "mismatch" ? "check selection count" : state;
+      c.setAttribute("aria-label", `Question ${i + 1}, ${label}${S.flagged.has(id) ? ", flagged" : ""}`);
       if (i === S.idx) {
         c.classList.add("current");
         c.setAttribute("aria-current", "step");
@@ -807,12 +851,12 @@
 
   function finish() {
     if (!S || S.finished) return;
-    const unanswered = S.order.filter((id) => {
-      const sel = S.answers[id];
-      return !sel || !sel.length;
-    });
-    if (unanswered.length && S.mode === "exam") {
-      if (!confirm(`${unanswered.length} question(s) unanswered. Finish anyway?`)) return;
+    if (S.mode === "exam") {
+      const { unanswered, mismatch } = progress(S);
+      const open = [];
+      if (unanswered) open.push(`${unanswered} unanswered`);
+      if (mismatch) open.push(`${mismatch} with the wrong number of selections`);
+      if (open.length && !confirm(`${open.join(" and ")}. Finish anyway?`)) return;
     }
     S.finished = true;
     stopTimer();
@@ -1141,6 +1185,7 @@
       });
       if (!response.ok) throw new Error("HTTP " + response.status);
       BANK = validateBank(await response.json());
+      questionsById = new Map(BANK.map((q) => [q.id, q]));
       refreshStartStats();
       panel.classList.add("hidden");
       $("screen-start").classList.remove("hidden");
@@ -1150,6 +1195,7 @@
       }
     } catch (error) {
       BANK = [];
+      questionsById.clear();
       panel.classList.remove("hidden");
       $("screen-start").classList.add("hidden");
       const reason = controller.signal.aborted ? "The request timed out." : error?.message;
