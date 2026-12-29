@@ -2570,7 +2570,7 @@ function practiceBox(entry) {
   return entry.children[0].children[0].children[0];
 }
 
-test("a chosen practice set crosses sections in the original order, with fresh answers", async () => {
+async function selectedPracticeReview() {
   const bank = [single, { ...single, id: 22 }, { ...single, id: 23, image: "images/one.png", imageAlt: "Circle" }];
   const answers = { 11: ["B"], 22: ["A"] };
   const shuffleMap = { 23: [3, 0, 1, 2] };
@@ -2585,6 +2585,11 @@ test("a chosen practice set crosses sections in the original order, with fresh a
   const prior = storage.get("csa.stats");
   const list = get("reviewList");
   const [wrong, skipped, correct] = list.children.map((card) => practiceBox(card.children[1]));
+  return { get, storage, key, shuffleMap, focused, prior, list, wrong, skipped, correct };
+}
+
+test("a chosen practice set crosses sections in the original order, with fresh answers", async () => {
+  const { get, storage, key, shuffleMap, focused, prior, list, wrong, skipped, correct } = await selectedPracticeReview();
   const button = get("practiceSelectionBtn");
   assert.equal(button.disabled, true);
   assert.match(wrong["aria-label"], /question 3 .*#22/);
@@ -3339,4 +3344,51 @@ test("older rounded scores keep compatible counts without accepting a rounded pa
   assert.deepEqual(saved.tallies, {
     1: [1, 407, 0], 2: [6, 5, 0], 4: [218, 1, 0], 5: [1, 0, 0],
   });
+});
+
+test("a downloaded practice set reopens blank, in quiz order and without any score or flag", async () => {
+  const { get, storage, key, shuffleMap, wrong, skipped } = await selectedPracticeReview();
+  const button = get("practiceExport");
+  const link = get("practiceDownload");
+  const downloads = [];
+  link.onclick = () => downloads.push(decodeURIComponent(link.href.split(",")[1]));
+  const before = [...storage];
+  assert.equal(button.disabled, true);
+  for (const box of [wrong, skipped]) {
+    box.checked = true;
+    box.onchange();
+  }
+  assert.equal(button.disabled, false);
+  button.click();
+  assert.equal(link.href, undefined);
+  assert.match(get("practiceExportStatus").textContent, /Practice download requested/);
+  assert.equal(downloads.length, 1);
+  assert.doesNotMatch(downloads[0], /attemptId|copyOnly|Circle|Square|correct|stats|images\//);
+  const file = JSON.parse(downloads[0]);
+  assert.equal(file.app, "CSA");
+  assert.deepEqual(file.quiz.order, [23, 22]);
+  assert.deepEqual(file.quiz.shuffleMap, shuffleMap);
+  assert.deepEqual(file.quiz.flagged, []);
+  assert.deepEqual(file.quiz.revealed, []);
+  assert.deepEqual(file.quiz.answers, {});
+  assert.equal(file.quiz.mode, "practice");
+  assert.equal(file.quiz.idx, 0);
+  assert.equal(file.quiz.elapsed, 0);
+  assert.deepEqual([...storage], before);
+  const oldExport = button.onclick;
+  get("practiceClearBtn").click();
+  assert.equal(button.disabled, true);
+  assert.equal(get("practiceExportStatus").textContent, "");
+  oldExport();
+  assert.equal(downloads.length, 1);
+  wrong.checked = true;
+  wrong.onchange();
+  get("homeBrand").click();
+  const saved = storage.get(key);
+  get("quizCopy").checked = true;
+  assert.match(await importQuizFile(get, file), /Opened a copy/);
+  assert.equal(storage.get(key), saved);
+  assert.equal(get("screen-paused").classList.contains("hidden"), false);
+  oldExport();
+  assert.equal(downloads.length, 1);
 });

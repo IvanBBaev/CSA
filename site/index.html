@@ -327,6 +327,9 @@
         <p id="practiceSelection" role="status">No questions selected for practice.</p>
         <button type="button" class="btn-ghost" id="practiceClearBtn" disabled>Clear selection</button>
         <button type="button" class="btn-ghost" id="practiceSelectionBtn" disabled>Practice selected questions</button>
+        <button type="button" class="btn-ghost" id="practiceExport" disabled>Download blank practice set</button>
+        <a hidden id="practiceDownload" download="csa-practice.json"></a>
+        <p id="practiceExportStatus" class="muted" role="status"></p>
       </div>
       <section id="reviewList" tabindex="-1" aria-label="Answer review"></section>
     </section>

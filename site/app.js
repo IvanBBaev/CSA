@@ -728,18 +728,22 @@
     if (!S || S.finished || !$("screen-quiz").classList.contains("hidden") ||
         $("screen-paused").classList.contains("hidden")) return;
     const quiz = quizSnapshot();
+    downloadQuiz(quiz, $("quizDownload"), $("quizExportStatus"));
+  };
+
+  function downloadQuiz(quiz, link, status) {
     const json = JSON.stringify({ app: "CSA", version: 1, quiz });
-    const status = $("quizExportStatus");
     if (json.length > quizFileLimit || !readQuizFile(JSON.parse(json))) {
       status.textContent = "This attempt cannot be saved as a quiz file.";
       return;
     }
-    const link = $("quizDownload");
     link.href = "data:application/json;charset=utf-8," + encodeURIComponent(json);
     link.click();
     link.removeAttribute("href");
-    status.textContent = "Quiz download requested. Keep the file private.";
-  };
+    status.textContent = link === $("quizDownload")
+      ? "Quiz download requested. Keep the file private."
+      : "Practice download requested. Use Restore a paused quiz on the home screen to open it.";
+  }
 
   function readQuizFile(file) {
     if (file?.app !== "CSA" || file.version !== 1 || !file.quiz) return null;
@@ -1948,6 +1952,11 @@
     jump.disabled = !entries.length;
     target.disabled = !entries.length;
     const practice = $("practiceSelectionBtn");
+    const saveSet = $("practiceExport");
+    const setStatus = $("practiceExportStatus");
+    setStatus.textContent = "";
+    saveSet.disabled = true;
+    saveSet.onclick = null;
     const count = $("practiceSelection");
     const clear = $("practiceClearBtn");
     const group = $("practiceGroupChoice");
@@ -1971,7 +1980,8 @@
     const choices = new Map();
     const groups = new Map();
     function showSelection() {
-      practice.disabled = clear.disabled = !selected.size;
+      setStatus.textContent = "";
+      saveSet.disabled = practice.disabled = clear.disabled = !selected.size;
       count.textContent = selected.size
         ? `${selected.size} question${selected.size === 1 ? "" : "s"} selected for practice.`
         : "No questions selected for practice.";
@@ -1987,9 +1997,21 @@
       target.focus();
     };
     add.onclick = () => changeSelection(groups.get(group.value), true);
+    const selectedIds = () => attempt.order.filter((id) => selected.has(id));
+    saveSet.onclick = () => {
+      if (S !== attempt || !S.finished || !selected.size) return;
+      const order = selectedIds();
+      const quiz = {
+        mode: "practice", order, answers: {}, flagged: [], revealed: [],
+        revisions: order.map((id) => revisions.get(id)),
+        idx: 0, elapsed: 0, shuffleMap: selectedShuffleMap(attempt, order),
+        showCounts: !!attempt.showCounts,
+      };
+      downloadQuiz(quiz, $("practiceDownload"), setStatus);
+    };
     practice.onclick = () => {
       if (S !== attempt || !S.finished || !selected.size) return;
-      const ids = attempt.order.filter((id) => selected.has(id));
+      const ids = selectedIds();
       retryQuestions(ids, { keepOrder: true, mode: "practice" });
     };
     function addTarget({ id, item, result }, index) {
@@ -2139,6 +2161,14 @@
     }
   }
 
+  function selectedShuffleMap(attempt, ids) {
+    const shuffleMap = {};
+    for (const id of ids) {
+      if (attempt.shuffleMap[id]) shuffleMap[id] = attempt.shuffleMap[id];
+    }
+    return shuffleMap;
+  }
+
   function retryQuestions(ids, { keepOrder = false, mode = S.mode } = {}) {
     // A focused retry can stay out of the learner's score history even
     // when the original attempt was saved. Copies never switch back.
@@ -2149,10 +2179,7 @@
     } else if (!replaceQuiz()) return;
     // A retry can reshuffle questions independently of the choices.
     // Carry only the displayed options of the questions being retried.
-    const shuffleMap = {};
-    for (const id of ids) {
-      if (S.shuffleMap[id]) shuffleMap[id] = S.shuffleMap[id];
-    }
+    const shuffleMap = selectedShuffleMap(S, ids);
     S = {
       copyOnly, mode, order: keepOrder ? ids : shuffle(ids), answers: {},
       flagged: new Set(keepOrder ? ids.filter((id) => S.flagged.has(id)) : []),

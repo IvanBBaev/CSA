@@ -322,6 +322,12 @@ Press **Escape** from a checkbox to return to the picker. **Practice selected
 questions** starts a fresh practice set in the original quiz order, keeping
 the flags and option order but clearing answers. A copy stays a copy.
 
+Use **Download blank practice set** to keep just your selection for later.
+The file preserves the question and option order without answers, flags,
+scores or the original timer. Open it with **Restore a paused quiz** on the
+home screen. Choose **Open a copy** to keep the practice separate from a
+saved attempt. The questions must still match this CSA bank.
+
 ## Review flagged questions
 
 Flag questions during a quiz to revisit them after grading. Incorrect and
