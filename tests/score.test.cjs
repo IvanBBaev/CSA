@@ -3475,15 +3475,29 @@ test("walk several selections, keep focus, branch after undo and bound the local
   assert.deepEqual(selected(), ["C", "A"]);
   assert.equal(undo.hidden, false);
   assert.equal(redo.hidden, false);
+  // Model focus leaving a control as soon as it becomes hidden.
+  for (const button of [undo, redo]) {
+    let hidden = button.hidden;
+    Object.defineProperty(button, "hidden", {
+      get: () => hidden,
+      set(value) {
+        hidden = value;
+        if (hidden && focused() === button) get("finishBtn").focus();
+      },
+    });
+  }
   undo.focus();
   undo.click();
+  assert.equal(focused(), undo);
   assert.deepEqual(selected(), ["C"]);
   undo.click();
   assert.equal(selected(), undefined);
   assert.equal(undo.hidden, true);
   assert.equal(focused(), redo);
   press(redo, "y", { ctrlKey: true });
+  assert.equal(focused(), redo);
   redo.click();
+  assert.equal(focused(), redo);
   redo.click();
   assert.deepEqual(selected(), ["A"]);
   assert.equal(redo.hidden, true);

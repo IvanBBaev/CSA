@@ -1253,18 +1253,17 @@
     const box = $("qOptions");
     box.innerHTML = "";
     const action = $("clearAnswerBtn");
-    action.hidden = true;
     const undo = $("undoChoiceBtn");
     const redo = $("redoChoiceBtn");
-    undo.hidden = redo.hidden = true;
     $("clearAnswerStatus").textContent = "";
 
     const sel = S.answers[q.id] || [];
     const reveal = S.mode === "practice" && S.revealed.has(q.id);
     const edits = S.choiceEdits?.get(q.id);
+    // Hiding a focused button even briefly can move focus to the page.
+    undo.hidden = reveal || !edits?.undo.length;
+    redo.hidden = reveal || !edits?.redo.length;
     if (!reveal && edits) {
-      undo.hidden = !edits.undo.length;
-      redo.hidden = !edits.redo.length;
       if ($("letterMode").value === "typed") {
         undo.setAttribute("aria-keyshortcuts", "Control+Z Meta+Z");
         redo.setAttribute("aria-keyshortcuts", "Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y");
