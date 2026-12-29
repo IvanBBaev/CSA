@@ -371,16 +371,20 @@
     return true;
   }
 
-  const saveSession = () => {
-    if (!S || S.finished) return;
-    sampleClock();
-    const slim = {
-      attemptId, mode: S.mode, order: S.order, answers: S.answers,
+  function quizSnapshot() {
+    return {
+      mode: S.mode, order: S.order, answers: S.answers,
       revisions: S.order.map((id) => revisions.get(id)),
       flagged: [...S.flagged], revealed: [...S.revealed], idx: S.idx,
       ...(S.fractionMs ? { fractionMs: S.fractionMs } : {}),
-      elapsed: S.elapsed, shuffleMap: S.shuffleMap, showCounts: S.showCounts,
+      elapsed: S.elapsed, shuffleMap: S.shuffleMap, showCounts: !!S.showCounts,
     };
+  }
+
+  const saveSession = () => {
+    if (!S || S.finished) return;
+    sampleClock();
+    const slim = { attemptId, ...quizSnapshot() };
     if (!canSaveQuiz()) return;
     savedQuiz = JSON.stringify(slim);
     writeSaved(LS.session, savedQuiz);
@@ -456,6 +460,99 @@
       }
       return canResume(saved) ? { ...saved, updated } : null;
     } catch { return null; }
+  };
+
+  // A paused attempt is portable even when this tab cannot save it.
+  // Scores and the per-tab attempt identifier are deliberately separate.
+  const quizFileLimit = 256 * 1024;
+  $("quizExport").onclick = () => {
+    if (!S || S.finished || !$("screen-quiz").classList.contains("hidden") ||
+        $("screen-paused").classList.contains("hidden")) return;
+    const quiz = quizSnapshot();
+    const json = JSON.stringify({ app: "CSA", version: 1, quiz });
+    const status = $("quizExportStatus");
+    if (json.length > quizFileLimit || !readQuizFile(JSON.parse(json))) {
+      status.textContent = "This attempt cannot be saved as a quiz file.";
+      return;
+    }
+    const link = $("quizDownload");
+    link.href = "data:application/json;charset=utf-8," + encodeURIComponent(json);
+    link.click();
+    link.removeAttribute("href");
+    status.textContent = "Quiz download requested. Keep the file private.";
+  };
+
+  function readQuizFile(file) {
+    if (file?.app !== "CSA" || file.version !== 1 || !file.quiz) return null;
+    const { mode, order, answers, revisions: tags, flagged, revealed, idx,
+      elapsed, fractionMs = 0, shuffleMap, showCounts } = file.quiz;
+    if (!Array.isArray(order) || !order.length || order.length > BANK.length ||
+        !Array.isArray(tags) || tags.length !== order.length ||
+        !order.every((id, i) => revisions.has(id) && tags[i] === revisions.get(id))) return null;
+    if (!Number.isInteger(idx) || idx < 0 || idx >= order.length ||
+        !Number.isSafeInteger(elapsed) || elapsed < 0 ||
+        !Number.isInteger(fractionMs) || fractionMs < 0 || fractionMs > 999) return null;
+    for (const ids of [flagged, revealed]) {
+      if (!Array.isArray(ids) || ids.length > order.length || new Set(ids).size !== ids.length ||
+          !ids.every((id) => order.includes(id))) return null;
+    }
+    for (const map of [answers, shuffleMap]) {
+      if (!map || Array.isArray(map) || typeof map !== "object") return null;
+    }
+    const quiz = { mode, order, answers, revisions: tags, flagged, revealed,
+      idx, elapsed, fractionMs, shuffleMap, showCounts };
+    if (!canResume(quiz) || typeof quiz.showCounts !== "boolean") return null;
+    if (Object.values(answers).some((letters) => new Set(letters).size !== letters.length)) return null;
+    return quiz;
+  }
+
+  $("quizFile").onchange = async () => {
+    const input = $("quizFile");
+    const file = input.files[0];
+    if (!file || input.disabled) return;
+    const status = $("quizImportStatus");
+    input.disabled = true;
+    try {
+      if (!BANK.length || S || temporary.has(LS.session)) {
+        status.textContent = "Load the questions and restore browser storage first.";
+        return;
+      }
+      const original = localStorage.getItem(LS.session);
+      let quiz;
+      try {
+        if (file.size <= quizFileLimit) quiz = readQuizFile(JSON.parse(await file.text()));
+      } catch { /* Treat unreadable files as invalid. */ }
+      if (!quiz) {
+        status.textContent = "Choose a valid CSA quiz file of at most 256 KiB for this question bank.";
+        return;
+      }
+      const current = () => {
+        if (!S && !$("screen-start").classList.contains("hidden") && !temporary.has(LS.session) &&
+            localStorage.getItem(LS.session) === original) return true;
+        status.textContent = "The saved quiz changed. Choose the file again to restore.";
+        return false;
+      };
+      if (!current()) return;
+      const count = quiz.order.length === 1 ? "1 question" : quiz.order.length + " questions";
+      if (!confirm("Replace the saved CSA quiz with this " + quiz.mode +
+          " attempt (" + count + ")? Your scores will stay unchanged.")) {
+        status.textContent = "Quiz restore cancelled.";
+        return;
+      }
+      if (!current()) return;
+      const attemptId = crypto.getRandomValues(new Uint32Array(2)).join("-");
+      const raw = JSON.stringify({ attemptId, ...quiz });
+      localStorage.setItem(LS.session, raw);
+      recent.set(LS.session, raw);
+      refreshStartStats();
+      status.textContent = "Quiz restored. Resume when you are ready.";
+      $("resumeBtn").focus();
+    } catch {
+      status.textContent = "Could not restore the quiz. Check browser storage.";
+    } finally {
+      input.disabled = false;
+      input.value = "";
+    }
   };
 
   // ---------- theme ----------
@@ -1286,6 +1383,7 @@
     saveSession();
     stopTimer();
     $("pausedInfo").textContent = `Question ${S.idx + 1} of ${S.order.length} · Time ${fmtTime(S.elapsed)}`;
+    $("quizExportStatus").textContent = "";
     show("paused");
     $("pausedTitle").focus();
   };

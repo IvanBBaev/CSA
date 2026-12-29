@@ -59,6 +59,13 @@
         <input type="file" id="historyFile" accept=".json,application/json" />
         <p role="status" id="historyStatus"></p>
       </details>
+      <details class="history-backup">
+        <summary>Restore a paused quiz</summary>
+        <p>Pause a quiz to download it. Restoring replaces the saved quiz after confirmation and leaves your scores unchanged.</p>
+        <label for="quizFile">Choose a CSA quiz file</label>
+        <input type="file" id="quizFile" accept=".json,application/json" />
+        <p role="status" id="quizImportStatus"></p>
+      </details>
 
       <div class="field">
         <label class="title">Mode</label>
@@ -106,15 +113,18 @@
       <p id="pausedInfo"></p>
       <div class="row-actions">
         <button type="button" class="btn-primary" id="continueBtn">Continue quiz</button>
+        <button type="button" class="btn-ghost" id="quizExport">Download quiz</button>
         <button type="button" class="btn-ghost" id="pauseHomeBtn">Return home</button>
       </div>
+      <a hidden id="quizDownload" download="csa-quiz.json"></a>
+      <p role="status" id="quizExportStatus"></p>
     </section>
 
     <!-- ========== QUIZ SCREEN ========== -->
     <section id="screen-quiz" class="hidden">
       <p id="sessionNotice" role="status" hidden>
         The saved quiz changed in another tab. This attempt can still be graded here,
-        but it will not be saved for later.
+        but it will not be saved for later. Pause to download a copy.
       </p>
       <div class="quiz-head">
         <div class="progress-wrap">

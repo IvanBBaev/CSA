@@ -85,6 +85,13 @@ finish it.
 
 ## Quiz time
 
+To move an unfinished CSA quiz, pause and select **Download quiz**. The file
+keeps the order, your answers, flags, feedback state and time, including
+unsaved changes in this tab. It contains no question text or score history.
+Keep it private. On the start screen use **Restore a paused quiz** to
+import a matching file up to 256 KiB. Only a confirmed restore with working
+browser storage replaces the saved quiz. Select **Resume** to continue.
+
 Choose **Pause** to hide the current question and stop the clock. **Continue
 quiz** returns to the same answers and flags without changing the order.
 **Return home** takes you to the start screen. If another tab has replaced
