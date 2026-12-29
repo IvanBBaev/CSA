@@ -2960,3 +2960,88 @@ test("starting over cannot silently overwrite a quiz without a readable attempt 
   get("startBtn").click();
   assert.ok(JSON.parse(storage.get(key)).attemptId);
 });
+
+test("reverse one choice per question without changing shuffled options or saved flags", async () => {
+  const sample = {
+    id: 42, type: "multi", text: "Which numbers are odd? (Choose two.)",
+    options: ["A", "B", "C"].map((letter, i) => ({ letter, text: String(i + 1) })),
+    correct: ["A", "C"],
+  };
+  const key = "csa.session";
+  const one = { ...sample, id: 43, type: "single", text: "Which number is even?", correct: ["B"] };
+  const storage = new Map([[key, JSON.stringify({
+    mode: "exam", order: [42, 43], answers: { 42: ["C"] }, flagged: [42],
+    shuffleMap: { 42: [2, 1, 0] },
+  })]]);
+  const get = await boot([sample, one], storage);
+  get("resumeBtn").click();
+  const focused = get.focused;
+  const press = (item, key, flags) => { item.focus(); get.press(key, flags); };
+  const saved = () => JSON.parse(storage.get(key));
+  const undo = get("undoChoiceBtn");
+  const option = (i) => get("qOptions").children[i];
+  assert.equal(undo.hidden, true);
+  option(2).click();
+  assert.deepEqual(saved().answers[42], ["C", "A"]);
+  assert.equal(undo.hidden, false);
+  assert.equal(undo.textContent, "Undo selection");
+  press(option(2), "z", { ctrlKey: true, repeat: true });
+  assert.deepEqual(saved().answers[42], ["C", "A"]);
+  press(option(2), "z", { metaKey: true });
+  assert.equal(focused(), option(2));
+  assert.deepEqual(saved().answers[42], ["C"]);
+  assert.equal(undo.textContent, "Redo selection");
+  assert.match(get("clearAnswerStatus").textContent, /undone/);
+  get("nextBtn").click();
+  assert.equal(undo.hidden, true);
+  option(1).click();
+  option(2).click();
+  undo.click();
+  assert.deepEqual(saved().answers[43], ["B"]);
+  get("prevBtn").click();
+  press(option(2), "Z", { ctrlKey: true, shiftKey: true });
+  assert.deepEqual(saved().answers, { 42: ["C", "A"], 43: ["B"] });
+  assert.deepEqual(saved().flagged, [42]);
+  assert.deepEqual(saved().shuffleMap[42], [2, 1, 0]);
+  assert.equal("choiceEdits" in saved(), false);
+  get("clearAnswerBtn").click();
+  assert.equal(undo.hidden, true);
+  get("clearAnswerBtn").click();
+  assert.deepEqual(saved().answers[42], ["C", "A"]);
+});
+
+test("no stale choice or check button can reveal an empty, paused or graded answer", async () => {
+  const sample = {
+    id: 42, type: "multi", text: "Which numbers are odd? (Choose two.)",
+    options: ["A", "B", "C"].map((letter, i) => ({ letter, text: String(i + 1) })),
+    correct: ["A", "C"],
+  };
+  const key = "csa.session";
+  const storage = new Map([[key, JSON.stringify({ mode: "practice", order: [42] })]]);
+  const get = await boot([sample], storage);
+  get("resumeBtn").click();
+  const old = get("qOptions").children[0];
+  const undo = get("undoChoiceBtn");
+  old.click();
+  const check = get("feedback").children[0];
+  old.click();
+  assert.deepEqual(JSON.parse(storage.get(key)).answers[42], ["A"]);
+  get("pauseBtn").click();
+  const paused = storage.get(key);
+  undo.click();
+  check.click();
+  assert.equal(storage.get(key), paused);
+  get("continueBtn").click();
+  undo.click();
+  check.click();
+  assert.deepEqual(JSON.parse(storage.get(key)).answers, {});
+  assert.deepEqual(JSON.parse(storage.get(key)).revealed, []);
+  assert.equal(get("feedback").children.length, 0);
+  undo.click();
+  get("feedback").children[0].click();
+  assert.equal(undo.hidden, true);
+  const locked = storage.get(key);
+  undo.click();
+  assert.equal(storage.get(key), locked);
+  assert.deepEqual(JSON.parse(locked).revealed, [42]);
+});

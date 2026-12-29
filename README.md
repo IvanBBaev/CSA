@@ -331,6 +331,13 @@ still checks the exact set of selected letters.
 
 ## Clear an answer
 
+Use **Undo selection** and **Redo selection** to reverse the last option
+change on each question before checking it. With focus on the prompt, an
+option or the undo button, use Ctrl+Z (Command+Z on Mac) and add Shift
+to redo. These keys follow the shortcut setting. The last edit stays
+available when you navigate away and back within this attempt. Clearing,
+checking an answer or reloading removes the undo history.
+
 Use **Clear answer** to leave a choice question unanswered, even after
 selecting a single option. **Restore answer** brings the selection back
 until you choose a new option or leave the attempt. The question keeps its

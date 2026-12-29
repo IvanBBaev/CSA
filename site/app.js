@@ -1199,10 +1199,23 @@
     box.innerHTML = "";
     const action = $("clearAnswerBtn");
     action.hidden = true;
+    const undo = $("undoChoiceBtn");
+    undo.hidden = true;
     $("clearAnswerStatus").textContent = "";
 
     const sel = S.answers[q.id] || [];
     const reveal = S.mode === "practice" && S.revealed.has(q.id);
+    const change = S.choiceEdits?.get(q.id);
+    if (!reveal && change) {
+      undo.hidden = false;
+      undo.textContent = change.undone ? "Redo selection" : "Undo selection";
+      if ($("letterMode").value === "typed") {
+        undo.setAttribute("aria-keyshortcuts", change.undone
+          ? "Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y" : "Control+Z Meta+Z");
+      } else {
+        undo.removeAttribute("aria-keyshortcuts");
+      }
+    }
     const canRestore = S.cleared?.has(q.id);
     action.hidden = reveal || (!sel.length && !canRestore);
     action.textContent = canRestore ? "Restore answer" : "Clear answer";
@@ -1229,10 +1242,40 @@
 
       btn.innerHTML =
         `<span class="letter">${o.letter}</span><span class="otext">${escapeHtml(o.text)}</span>${mark}`;
-      btn.onclick = () => selectOption(q, o.letter);
+      btn.onclick = () => { if (box.contains(btn)) selectOption(q, o.letter); };
       box.appendChild(btn);
     });
   }
+
+  function reflectChoice(q, message) {
+    renderOptions(q);
+    renderFeedback(q);
+    updateAnsweredLabel();
+    if (!$("gridPanel").classList.contains("hidden")) renderGrid();
+    saveSession();
+    $("clearAnswerStatus").textContent = message;
+  }
+
+  // Keep the other side of the last choice in this tab only. Clearing has
+  // its own Restore action, so it ends the selection's undo history.
+  $("undoChoiceBtn").onclick = () => {
+    if (!S || S.finished || !clock) return;
+    const q = curQ();
+    const change = S.choiceEdits?.get(q.id);
+    if (!change || S.revealed.has(q.id)) return;
+    const focus = document.activeElement;
+    const letter = $("qOptions").contains(focus) && focus?.dataset.letter;
+    const current = S.answers[q.id] || [];
+    if (change.other.length) S.answers[q.id] = change.other;
+    else delete S.answers[q.id];
+    change.other = current;
+    change.undone = !change.undone;
+    reflectChoice(q, change.undone ? "Selection undone." : "Selection redone.");
+    if (letter) {
+      const button = [...$("qOptions").children].find((item) => item.dataset.letter === letter);
+      button?.focus({ preventScroll: true });
+    }
+  };
 
   // One reversible clear per question, kept only while this attempt is open.
   // A checked practice answer is final. A new selection replaces any undo.
@@ -1250,16 +1293,17 @@
       cleared.set(q.id, S.answers[q.id].slice());
       delete S.answers[q.id];
     }
-    renderOptions(q);
-    renderFeedback(q);
-    updateAnsweredLabel();
-    if (!$("gridPanel").classList.contains("hidden")) renderGrid();
-    saveSession();
-    $("clearAnswerStatus").textContent = previous ? "Answer restored." : "Question left unanswered.";
+    S.choiceEdits?.delete(q.id);
+    reflectChoice(q, previous ? "Answer restored." : "Question left unanswered.");
   };
 
   function selectOption(q, letter) {
-    if (S.mode === "practice" && S.revealed.has(q.id)) return; // locked after reveal
+    if (!S || S.finished || !clock || q !== curQ() || S.revealed.has(q.id)) return;
+    const previous = S.answers[q.id] || [];
+    if (q.type === "multi" || (S.mode === "exam" && previous[0] !== letter)) {
+      S.choiceEdits ??= new Map();
+      S.choiceEdits.set(q.id, { other: previous, undone: false });
+    }
     S.cleared?.delete(q.id);
     const focusLetter = $("qOptions").contains(document.activeElement)
       ? document.activeElement.dataset.letter : null;
@@ -1328,16 +1372,18 @@
     const fb = $("feedback");
     if (S.mode !== "practice" || !S.revealed.has(q.id)) {
       fb.classList.add("hidden");
+      fb.innerHTML = "";
       // In practice + multi, offer a "check" button
       if (S.mode === "practice" && q.type === "multi" && !S.revealed.has(q.id) && (S.answers[q.id] || []).length) {
         fb.classList.remove("hidden");
         fb.className = "feedback";
-        fb.innerHTML = "";
         const need = q.correct.length;
         const label = S.showCounts ? `Check answer (${need} expected)` : "Check answer";
         const btn = el("button", "btn-primary", label);
         btn.style.width = "auto";
         btn.onclick = () => {
+          if (!S || S.finished || !clock || q !== curQ() || !fb.contains(btn) || !S.answers[q.id]?.length) return;
+          S.choiceEdits?.delete(q.id);
           S.revealed.add(q.id);
           renderOptions(q);
           renderFeedback(q);
@@ -2167,8 +2213,21 @@
   }
 
   document.addEventListener("keydown", (e) => {
-    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.defaultPrevented || e.isComposing || e.altKey) return;
     const target = e.target;
+    if (e.ctrlKey || e.metaKey) {
+      const undo = $("undoChoiceBtn");
+      if (!S || S.finished || !clock || undo.hidden || (e.ctrlKey && e.metaKey) ||
+          target.isContentEditable || (target !== undo && target !== $("qText") &&
+          !$("qOptions").contains(target))) return;
+      const key = letterShortcut(e);
+      if (key !== "Z" && !(key === "Y" && !e.shiftKey)) return;
+      const redo = key === "Y" || !!e.shiftKey;
+      if (S.choiceEdits?.get(curQ().id)?.undone !== redo) return;
+      e.preventDefault();
+      if (!e.repeat) undo.click();
+      return;
+    }
     // Focus can move onto a different action while Enter is still down.
     if (e.key === "Enter" && target.closest?.("button, a[href], summary")) {
       if (e.repeat) e.preventDefault();
