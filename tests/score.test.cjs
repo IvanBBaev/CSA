@@ -1449,6 +1449,8 @@ test("incompatible quiz files and stale confirmations cannot replace the saved a
     { ...backup, quiz: { ...quiz, idx: -1 } },
     { ...backup, quiz: { ...quiz, fractionMs: 1000 } },
     { ...backup, quiz: { ...quiz, flagged: [11, 11] } },
+    { ...backup, quiz: { ...quiz, mode: "practice", answers: {}, revealed: [11] } },
+    { ...backup, quiz: { ...quiz, mode: "exam", answers: { 11: ["B"] }, revealed: [11] } },
     { ...backup, quiz: { ...quiz, answers: { 11: ["B", "B"] } } },
     { ...backup, quiz: { ...quiz, answers: { 11: ["Z"] } } },
     { ...backup, quiz: { ...quiz, shuffleMap: { 11: [0, 0] } } },
@@ -1819,4 +1821,16 @@ test("arrow keys move through the visible overview without navigating or submitt
   keyOn(cells()[1], "Enter");
   assert.equal(JSON.parse(storage.get(key)).idx, 3);
   assert.equal(focused(), get("qText"));
+});
+
+test("resume keeps an unanswered choice editable even when an old checked marker remains", async () => {
+  const saved = { mode: "practice", order: [11, 12], answers: { 12: ["A"] }, revealed: [11, 12] };
+  const storage = new Map([["csa.session", JSON.stringify(saved)]]);
+  const get = await boot([single, { ...single, id: 12 }], storage);
+  get("resumeBtn").click();
+  assert.deepEqual(JSON.parse(storage.get("csa.session")).revealed, [12]);
+  get("qOptions").children[1].click();
+  const current = JSON.parse(storage.get("csa.session"));
+  assert.deepEqual(current.answers, { 11: ["B"], 12: ["A"] });
+  assert.deepEqual(current.revealed, [12, 11]);
 });

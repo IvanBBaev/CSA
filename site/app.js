@@ -547,6 +547,7 @@
     const quiz = { mode, order, answers, revisions: tags, flagged, revealed,
       idx, elapsed, fractionMs, shuffleMap, showCounts };
     if (!canResume(quiz) || typeof quiz.showCounts !== "boolean") return null;
+    if (revealed.some((id) => mode !== "practice" || !answers[id])) return null;
     if (Object.values(answers).some((letters) => new Set(letters).size !== letters.length)) return null;
     return quiz;
   }
@@ -782,7 +783,10 @@
         flagged: new Set(restore.flagged || []), idx: restore.idx || 0,
         elapsed: restore.elapsed || 0, fractionMs: savedFraction(restore), shuffleMap: restore.shuffleMap || {},
         finished: false, showCounts: !!restore.showCounts,
-        revealed: new Set(restore.revealed || Object.keys(restore.answers || {}).map(Number)),
+        // A missing choice cannot have been checked. Keep it editable on local recovery.
+        revealed: new Set(restore.mode === "practice"
+          ? (restore.revealed || Object.keys(restore.answers || {}).map(Number)).filter((id) => restore.answers?.[id])
+          : []),
       };
     } else {
       const built = buildOrder();
