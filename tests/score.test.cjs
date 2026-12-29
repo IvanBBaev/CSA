@@ -104,12 +104,18 @@ async function boot(bank, storage) {
 
 for (const [correct, graded, skipped, expected, passed] of [
   [0, 0, 2, 0, false],
+  [0, 1, 1, 0, false],
+  [1, 408, 0, 0.2, false],
+  [1, 219, 0, 0.5, false],
+  [6, 11, 0, 54.5, false],
+  [11, 20, 0, 55, false],
   [6, 10, 0, 60, false],
   [16, 23, 0, 69.5, false],
   [275, 393, 0, 69.9, false],
   [7, 10, 0, 70, true],
   [7, 10, 4, 70, true],
   [12, 17, 0, 71, true],
+  [218, 219, 0, 99.5, true],
   [10, 10, 0, 100, true],
 ]) {
   test(`${correct}/${graded} with ${skipped} skipped: verdict, score and history agree`, async () => {
@@ -122,6 +128,14 @@ for (const [correct, graded, skipped, expected, passed] of [
     get("finishBtn").click();
     assert.equal(get("scorePct").textContent, expected + "%");
     assert.equal(get("verdict").textContent.includes("Pass-ready"), passed);
+    assert.equal(get("verdict").textContent === "No answers to grade.", graded === 0);
+    const needed = Math.floor((graded * 70 + 99) / 100);
+    assert.equal(get("scoreBasis").textContent, graded
+      ? `${correct} correct out of ${graded} graded. The 70% target requires ${needed} out of ${graded}.`
+      : "Choose “Answer skipped questions” to try again.");
+    if (!graded) assert.equal(get("retrySkippedBtn").disabled, false);
+    assert.equal(get("verdict").textContent.includes("Almost there"),
+      !passed && graded > 0 && correct * 100 >= 55 * graded);
     assert.equal(get("rSkipped").textContent, skipped);
     const stats = JSON.parse(storage.get("csa.stats"));
     assert.deepEqual([stats.lastPct, stats.best, stats.worst, ...stats.history], Array(4).fill(expected));
@@ -3302,4 +3316,27 @@ test("wrong and flagged retries keep only their own shuffled options through a r
     resumed("finishBtn").click();
     assert.equal(Number(resumed("rCorrect").textContent), 1);
   }
+});
+
+test("older rounded scores keep compatible counts without accepting a rounded pass", async () => {
+  const prior = {
+    attempts: 4, best: 100, worst: 0, history: [0, 55, 70, 100],
+    tallies: { 1: [1, 407, 0], 2: [6, 5, 0], 3: [16, 7, 0], 4: [218, 1, 0] },
+  };
+  const storage = new Map([[historyKey, JSON.stringify(prior)]]);
+  const get = await boot([single], storage);
+  const html = get("statHistory").innerHTML;
+  assert.ok(html.includes("1 correct, 407 wrong"));
+  assert.ok(html.includes("6 correct, 5 wrong"));
+  assert.ok(html.includes("218 correct, 1 wrong"));
+  assert.ok(!html.includes("16 correct, 7 wrong"));
+  assert.deepEqual(JSON.parse(storage.get(historyKey)), prior);
+  get("startBtn").click();
+  get("qOptions").children[1].click();
+  get("finishBtn").click();
+  const saved = JSON.parse(storage.get(historyKey));
+  assert.deepEqual(saved.history, [0, 55, 70, 100, 100]);
+  assert.deepEqual(saved.tallies, {
+    1: [1, 407, 0], 2: [6, 5, 0], 4: [218, 1, 0], 5: [1, 0, 0],
+  });
 });

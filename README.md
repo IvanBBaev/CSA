@@ -43,8 +43,12 @@ there is no backend or build step.
 ## Scoring
 
 The practice app uses a 70% pass mark on answered questions. Skipped questions are counted separately.
+The result shows the number of correct answers needed for this attempt.
+If you skip every question, choose **Answer skipped questions** to try again.
 The verdict uses the exact fraction. For example, 16 correct answers out of 23 stay below the pass mark,
 even though rounding to the nearest whole percentage would show 70%. Existing history is left intact.
+A score just below the 55% review threshold stays below it. A result of 218 out of 219
+shows 99.5%, and a single correct answer out of 408 shows 0.2%.
 
 Run the offline scoring tests with `node --test --test-concurrency=1 tests/score.test.cjs`.
 
