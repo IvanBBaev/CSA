@@ -45,13 +45,29 @@ function element() {
 
 async function boot(bank, storage) {
   const nodes = new Map();
+  function createElement(tag) {
+    const node = element();
+    node.tagName = tag.toUpperCase();
+    node.contains = (target) => node === target || node.children.includes(target);
+    node.closest = (selector) => tag === "button" && selector.includes("button") ? node : null;
+    node.focus = () => { document.activeElement = node; };
+    return node;
+  }
   function get(id) {
-    if (!nodes.has(id)) nodes.set(id, element());
+    if (!nodes.has(id)) nodes.set(id, createElement(id.endsWith("Btn") ? "button" : "div"));
     return nodes.get(id);
   }
   get("incSingle").checked = get("incMulti").checked = true;
   get("gridPanel").classList.add("hidden");
-  const document = { ...element(), documentElement: element(), createElement: element, getElementById: get };
+  const document = { ...element(), documentElement: element(), createElement, getElementById: get };
+  get.focused = () => document.activeElement;
+  get.press = (key, extra = {}) => {
+    const target = document.activeElement ?? document;
+    let prevented = false;
+    document.onkeydown({ key, target, preventDefault() { prevented = true; }, ...extra });
+    if (!prevented && key === "Enter" && target.tagName === "BUTTON") target.click();
+    return prevented;
+  };
   const localStorage = {
     getItem: (key) => storage.get(key) ?? null,
     setItem: (key, value) => storage.set(key, value),
@@ -438,4 +454,59 @@ test("overview and home preserve position, flags and elapsed time before the fir
   assert.equal(resumed("flagBtn")["aria-pressed"], "true");
   assert.equal(resumed("timer").textContent, "0:02");
   assert.deepEqual(JSON.parse(storage.get("csa.session")).answers, {});
+});
+
+test("Enter activates focused options, Check and overview buttons without advancing twice", async () => {
+  const bank = [{ ...single, type: "multi", correct: ["A", "B"] }, { ...single, id: 12 }];
+  const storage = new Map();
+  const get = await boot(bank, storage);
+  get("startBtn").click();
+  assert.equal(get.focused(), get("qText"));
+  get("gridToggle").click();
+  get("qOptions").children[0].focus();
+  assert.equal(get.press("Enter"), false);
+  assert.equal(get.focused(), get("qOptions").children[0]);
+  assert.equal(get.focused()["aria-pressed"], "true");
+  assert.equal(get.press("Enter", { repeat: true }), true);
+  assert.equal(get("grid").children[0]["aria-label"], "Question 1, answered");
+  get.press("b");
+  get("feedback").children[0].focus();
+  get.press("Enter");
+  assert.equal(get.focused(), get("feedback"));
+  assert.equal(get("progLabel").textContent, "Question 1 of 2");
+  assert.deepEqual(JSON.parse(storage.get("csa.session")).revealed, [11]);
+  get("grid").children[1].focus();
+  get.press("Enter");
+  assert.equal(get("grid").children[1]["aria-current"], "step");
+  assert.equal(get.focused(), get("qText"));
+  get("qOptions").children[1].focus();
+  get.press("Enter");
+  assert.equal(get.focused(), get("feedback"));
+  assert.equal(get("progLabel").textContent, "Question 2 of 2");
+  get.press("Enter");
+  assert.equal(get("scorePct").textContent, "100%");
+});
+
+test("F selects an existing answer, Shift+F flags, and browser shortcuts do not edit the quiz", async () => {
+  const extra = [{ letter: "E", text: "Star" }, { letter: "F", text: "Square" }];
+  const bank = [{ ...single, options: [...options, ...extra], correct: ["F"] }, { ...single, id: 12 }];
+  const storage = new Map();
+  const get = await boot(bank, storage);
+  get("startBtn").click();
+  const before = storage.get("csa.session");
+  for (const modifier of ["metaKey", "altKey", "ctrlKey", "isComposing", "defaultPrevented"]) {
+    assert.equal(get.press("f", { [modifier]: true }), false);
+  }
+  get.press("f", { repeat: true });
+  assert.equal(storage.get("csa.session"), before);
+  get.press("F", { shiftKey: true });
+  assert.equal(get("flagBtn")["aria-pressed"], "true");
+  assert.deepEqual(JSON.parse(storage.get("csa.session")).answers, {});
+  get.press("f");
+  assert.deepEqual(JSON.parse(storage.get("csa.session")).answers, { 11: ["F"] });
+  get.press("ArrowRight");
+  get.press("f");
+  assert.deepEqual(JSON.parse(storage.get("csa.session")).flagged, [11, 12]);
+  get.press("ArrowLeft");
+  assert.equal(get("progLabel").textContent, "Question 1 of 2");
 });

@@ -31,7 +31,9 @@ Either type can be toggled off on the start screen.
   with the attempt number, date when available, score and 70% target status.
   (resume an interrupted session). The overview saves your current position.
   Starting over asks before replacing a saved quiz, including flagged questions.
-- Keyboard shortcuts: `A–J` select · `→`/`Enter` next · `←` back · `F` flag.
+- Keyboard shortcuts: `A–J` select · `→`/`Enter` next · `←` back · `Shift+F` flag.
+  Plain `F` flags a question only when there is no option F. Pressing Enter on
+  a button activates that button. Shortcuts act once per key press.
 - Light/dark theme.
 
 Everything is client-side (vanilla HTML/CSS/JS + a static `questions.json`);

@@ -84,7 +84,7 @@
       <div id="resumeRow" class="row-actions hidden">
         <button type="button" class="btn-ghost" id="resumeBtn" style="flex:1">↩ Resume previous session</button>
       </div>
-      <p class="kbd-hint">Shortcuts in quiz: <span class="kbd">A–J</span> select · <span class="kbd">→</span>/<span class="kbd">Enter</span> next · <span class="kbd">←</span> back · <span class="kbd">F</span> flag</p>
+      <p class="kbd-hint">Shortcuts in quiz: <span class="kbd">A–J</span> select · <span class="kbd">→</span>/<span class="kbd">Enter</span> next · <span class="kbd">←</span> back · <span class="kbd">Shift+F</span> flag</p>
     </section>
 
     <!-- ========== QUIZ SCREEN ========== -->
@@ -99,10 +99,10 @@
 
       <div class="card qcard">
         <div class="badges" id="qBadges"></div>
-        <p class="qtext" id="qText"></p>
+        <p class="qtext" id="qText" tabindex="-1"></p>
         <figure class="qimage hidden" id="qImage"></figure>
         <div class="options" id="qOptions"></div>
-        <div id="feedback" class="feedback hidden"></div>
+        <div id="feedback" class="feedback hidden" tabindex="-1"></div>
       </div>
 
       <div class="controls">
