@@ -77,6 +77,11 @@ A damaged entry cannot stop grading. Backup imports still require valid data.
 
 ## Limited browser storage
 
+Choose **Try saving again** when browser storage becomes available. The app
+can save pending answers, completed scores and theme changes independently.
+It keeps a conflicting copy in this tab if another tab changed the saved
+data. Download the history before closing a tab with unsaved scores.
+
 If browser storage is blocked or full, keep the tab open. You can finish and
 review the quiz. A notice appears when some changes only last in this tab.
 Reloading may bring back older scores or answers. You can still download your

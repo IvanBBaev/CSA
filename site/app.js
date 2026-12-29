@@ -32,11 +32,16 @@
   // only the affected key to memory so a quota error on scores cannot strand
   // a session or make an older value appear on the next screen.
   const recent = new Map();
-  const temporary = new Set();
+  // Capture the last known durable value once, before the first failed
+  // write or read. Only an explicit retry can leave tab-only mode.
+  const temporary = new Map();
+  const dirty = new Set();
 
   function useMemory(key) {
-    temporary.add(key);
+    temporary.set(key, recent.get(key) ?? null);
     $("storageNotice").hidden = false;
+    $("storageStatus").hidden = true;
+    $("storageStatus").textContent = "";
   }
 
   function readSaved(key) {
@@ -47,14 +52,68 @@
     return recent.get(key) ?? null;
   }
 
-  function writeSaved(key, value) {
-    recent.set(key, value);
-    if (temporary.has(key)) return;
-    try {
-      if (value === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, value);
-    } catch { useMemory(key); }
+  function persist(key, value) {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
   }
+
+  function writeSaved(key, value) {
+    if (!temporary.has(key)) {
+      try { persist(key, value); }
+      catch { useMemory(key); }
+    }
+    recent.set(key, value);
+    if (temporary.has(key)) dirty.add(key);
+  }
+
+  // A tab may have finished the same quiz while this one was offline.
+  // Never apply that grade twice once the change is visible again.
+  function canRecordScore() {
+    if (!canSaveQuiz()) return false;
+    if (!temporary.has(LS.session)) return true;
+    try {
+      const current = localStorage.getItem(LS.session);
+      return current === savedQuiz || current === temporary.get(LS.session);
+    } catch {
+      return true; // Keep the existing in-tab grading and history fallback.
+    }
+  }
+
+  $("storageRetryBtn").onclick = () => {
+    let conflict = false;
+    for (const [key, original] of temporary) {
+      try {
+        const stored = localStorage.getItem(key);
+        if (dirty.has(key)) {
+          const value = recent.get(key) ?? null;
+          if (stored !== value) {
+            if (stored !== original) {
+              conflict = true;
+              continue;
+            }
+            persist(key, value);
+          }
+          dirty.delete(key);
+        } else {
+          recent.set(key, stored);
+          if (key === LS.theme) applyTheme(stored || "dark", false);
+        }
+        temporary.delete(key);
+      } catch {
+        // Leave this key in memory. Other keys can recover independently.
+      }
+    }
+    if (BANK.length && !S) refreshStartStats();
+    const status = $("storageStatus");
+    status.hidden = false;
+    $("storageNotice").hidden = temporary.size === 0;
+    status.textContent = conflict
+      ? "Saved data changed elsewhere. The conflicting changes stayed in this tab."
+      : temporary.size
+        ? "Some changes still cannot be saved. Keep this tab open."
+        : "Browser storage is available. Your changes are saved.";
+    if (!temporary.size) status.focus();
+  };
 
   const el = (tag, cls, html) => {
     const e = document.createElement(tag);
@@ -398,10 +457,10 @@
   };
 
   // ---------- theme ----------
-  function applyTheme(t) {
+  function applyTheme(t, save = true) {
     document.documentElement.setAttribute("data-theme", t);
     $("themeBtn").firstChild.textContent = t === "dark" ? "🌙 " : "☀️ ";
-    writeSaved(LS.theme, t);
+    if (save) writeSaved(LS.theme, t);
   }
   $("themeBtn").addEventListener("click", () => {
     const cur = document.documentElement.getAttribute("data-theme");
@@ -931,7 +990,7 @@
     st.histAt = [...(st.histAt || []), Date.now()].slice(-30);
     st.lastPct = pct;
     // A second tab may have finished this quiz, even while the dialog was open.
-    const currentQuiz = canSaveQuiz();
+    const currentQuiz = canRecordScore();
     $("scoreNotice").hidden = currentQuiz;
     if (currentQuiz) saveStats(st);
     clearSession();
@@ -1187,7 +1246,7 @@
   }
 
   // ---------- boot ----------
-  applyTheme(readSaved(LS.theme) || "dark");
+  applyTheme(readSaved(LS.theme) || "dark", false);
   function selectionCount(prompt) {
     const words = "one two three four five six seven eight nine ten eleven".split(" ");
     const hint = prompt.match(/\(\s*(?:choose|select)\s+([^)]*)\)\s*$/i);

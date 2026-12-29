@@ -1089,3 +1089,87 @@ test("five required answers remain selectable when a printed count is hidden", a
   get("finishBtn").click();
   assert.equal(get("rCorrect").textContent, 1);
 });
+
+test("retry saves the latest in-tab answers and protects another tab's replacement", async () => {
+  const storage = new Map();
+  const key = "csa.session";
+  const set = storage.set.bind(storage);
+  let limited = true;
+  storage.set = (name, value) => {
+    if (limited && name === key) throw new Error("quota");
+    return set(name, value);
+  };
+  const get = await boot([single], storage);
+  get("startBtn").click();
+  get("qOptions").children[1].click();
+  assert.equal(storage.has(key), false);
+  get("storageRetryBtn").click();
+  assert.equal(get("storageNotice").hidden, false);
+  assert.match(get("storageStatus").textContent, /still cannot/);
+  limited = false;
+  get("storageRetryBtn").click();
+  assert.equal(get("storageNotice").hidden, true);
+  assert.match(get("storageStatus").textContent, /changes are saved/);
+  assert.deepEqual(JSON.parse(storage.get(key)).answers, { 11: ["B"] });
+
+  limited = true;
+  get("flagBtn").click();
+  const replacement = JSON.stringify({ ...JSON.parse(storage.get(key)), attemptId: "700-8" });
+  set(key, replacement);
+  limited = false;
+  get("storageRetryBtn").click();
+  assert.equal(get("storageNotice").hidden, false);
+  assert.match(get("storageStatus").textContent, /changed elsewhere/);
+  get("finishBtn").click();
+  assert.equal(get("scoreNotice").hidden, false);
+  get("storageRetryBtn").click();
+  assert.equal(storage.get(key), replacement);
+  assert.equal(storage.has("csa.stats"), false);
+});
+
+test("retry can recover an unsaved score separately from a blocked quiz removal", async () => {
+  const storage = new Map();
+  const get = await boot([single], storage);
+  get("startBtn").click();
+  get("qOptions").children[1].click();
+  const key = "csa.session";
+  const stats = "csa.stats";
+  const set = storage.set.bind(storage);
+  const remove = storage.delete.bind(storage);
+  storage.set = (name, value) => {
+    if (name === stats) throw new Error("full");
+    return set(name, value);
+  };
+  storage.delete = () => { throw new Error("busy"); };
+  get("finishBtn").click();
+  assert.equal(storage.has(key), true);
+  assert.equal(storage.has(stats), false);
+  storage.set = set;
+  get("storageRetryBtn").click();
+  const history = storage.get(stats);
+  assert.equal(JSON.parse(history).attempts, 1);
+  assert.equal(get("storageNotice").hidden, false);
+  storage.delete = remove;
+  get("storageRetryBtn").click();
+  assert.equal(get("storageNotice").hidden, true);
+  assert.equal(storage.has(key), false);
+  assert.equal(storage.get(stats), history);
+});
+
+test("retry after denied reads recovers original scores and theme without a write", async () => {
+  const storage = new Map();
+  const theme = "csa.theme";
+  const scores = "csa.stats";
+  const original = JSON.stringify({ attempts: 2, best: 90, history: [80, 90] });
+  storage.set(theme, "light");
+  storage.set(scores, original);
+  const read = storage.get.bind(storage);
+  storage.get = () => { throw new Error("permission"); };
+  const get = await boot([single], storage);
+  storage.get = read;
+  get("storageRetryBtn").click();
+  assert.equal(storage.get(theme), "light");
+  assert.equal(storage.get(scores), original);
+  assert.equal(get("storageNotice").hidden, true);
+  assert.equal(get("statAttempts").textContent, 2);
+});
