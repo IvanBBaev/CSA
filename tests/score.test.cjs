@@ -1588,3 +1588,67 @@ test("a saved grade retires its quiz across tabs when browser removal fails", as
   assert.equal(storage.get(key), fresh);
   assert.equal(JSON.parse(storage.get(stats)).attempts, 1);
 });
+
+test("clear and restore a single exam choice without changing the order, flag or score", async () => {
+  const sample = {
+    id: 42, type: "single", text: "Which number is even?",
+    options: ["A", "B", "C"].map((letter, i) => ({ letter, text: String(i + 1) })),
+    correct: ["B"],
+  };
+  const key = "csa.session";
+  const storage = new Map([[key, JSON.stringify({
+    mode: "exam", order: [42], flagged: [42], answers: { 42: ["B"] },
+    shuffleMap: { 42: [2, 1, 0] },
+  })]]);
+  const get = await boot([sample], storage);
+  get("resumeBtn").click();
+  const saved = () => JSON.parse(storage.get(key));
+  const clear = get("clearAnswerBtn");
+  assert.equal(clear.hidden, false);
+  clear.focus();
+  clear.click();
+  assert.equal(clear.textContent, "Restore answer");
+  assert.equal(get("clearAnswerStatus").textContent, "Question left unanswered.");
+  assert.deepEqual(saved().answers, {});
+  assert.deepEqual(saved().flagged, [42]);
+  assert.deepEqual(saved().shuffleMap[42], [2, 1, 0]);
+  assert.equal("cleared" in saved(), false);
+  get("pauseBtn").click();
+  clear.click();
+  assert.deepEqual(saved().answers, {});
+  get("continueBtn").click();
+  clear.click();
+  assert.deepEqual(saved().answers[42], ["B"]);
+  assert.equal(clear.textContent, "Clear answer");
+  clear.click();
+  get("qOptions").children.find((b) => b.dataset.letter === "A").click();
+  assert.equal(clear.textContent, "Clear answer");
+  clear.click();
+  clear.click();
+  assert.deepEqual(saved().answers[42], ["A"]);
+  assert.equal(storage.has("csa.stats"), false);
+});
+
+test("clearing an unchecked practice selection never unlocks a graded answer", async () => {
+  const sample = {
+    id: 42, type: "multi", text: "Which numbers are odd? (Choose two.)",
+    options: ["A", "B", "C"].map((letter, i) => ({ letter, text: String(i + 1) })),
+    correct: ["A", "C"],
+  };
+  const key = "csa.session";
+  const storage = new Map([[key, JSON.stringify({
+    mode: "practice", order: [42], revealed: [], answers: { 42: ["C", "A"] },
+  })]]);
+  const get = await boot([sample], storage);
+  get("resumeBtn").click();
+  const clear = get("clearAnswerBtn");
+  clear.click();
+  assert.equal(get("feedback").classList.contains("hidden"), true);
+  clear.click();
+  get("feedback").children[0].click();
+  assert.equal(clear.hidden, true);
+  const locked = storage.get(key);
+  assert.deepEqual(JSON.parse(locked).revealed, [42]);
+  clear.click();
+  assert.equal(storage.get(key), locked);
+});

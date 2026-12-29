@@ -221,6 +221,14 @@ questions with too few or too many selections. The exam asks before grading
 those answers. Turn the option off to hide count hints everywhere. Grading
 still checks the exact set of selected letters.
 
+## Clear an answer
+
+Use **Clear answer** to leave a choice question unanswered, even after
+selecting a single option. **Restore answer** brings the selection back
+until you choose a new option or leave the attempt. The question keeps its
+flag and option order. A checked practice answer stays locked. Only the
+current selection is saved when you leave or download the quiz.
+
 ## Return to skipped questions
 
 Choose **Answer skipped questions** on the results screen to start a separate

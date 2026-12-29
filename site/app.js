@@ -904,9 +904,15 @@
   function renderOptions(q) {
     const box = $("qOptions");
     box.innerHTML = "";
+    const action = $("clearAnswerBtn");
+    action.hidden = true;
+    $("clearAnswerStatus").textContent = "";
 
     const sel = S.answers[q.id] || [];
     const reveal = S.mode === "practice" && S.revealed.has(q.id);
+    const canRestore = S.cleared?.has(q.id);
+    action.hidden = reveal || (!sel.length && !canRestore);
+    action.textContent = canRestore ? "Restore answer" : "Clear answer";
 
     orderedOptions(q).forEach((o) => {
       const btn = el("button", "opt");
@@ -935,8 +941,33 @@
     });
   }
 
+  // One reversible clear per question, kept only while this attempt is open.
+  // A checked practice answer is final. A new selection replaces any undo.
+  $("clearAnswerBtn").onclick = () => {
+    if (!S || S.finished || !clock) return;
+    const q = curQ();
+    if ((S.mode === "practice" && S.revealed.has(q.id))) return;
+    const cleared = S.cleared ??= new Map();
+    const previous = cleared.get(q.id);
+    if (previous) {
+      S.answers[q.id] = previous;
+      cleared.delete(q.id);
+    } else {
+      if (!S.answers[q.id]?.length) return;
+      cleared.set(q.id, S.answers[q.id].slice());
+      delete S.answers[q.id];
+    }
+    renderOptions(q);
+    renderFeedback(q);
+    updateAnsweredLabel();
+    if (!$("gridPanel").classList.contains("hidden")) renderGrid();
+    saveSession();
+    $("clearAnswerStatus").textContent = previous ? "Answer restored." : "Question left unanswered.";
+  };
+
   function selectOption(q, letter) {
     if (S.mode === "practice" && S.revealed.has(q.id)) return; // locked after reveal
+    S.cleared?.delete(q.id);
     const focusLetter = $("qOptions").contains(document.activeElement)
       ? document.activeElement.dataset.letter : null;
     let sel = S.answers[q.id] ? S.answers[q.id].slice() : [];
