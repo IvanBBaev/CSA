@@ -2210,3 +2210,29 @@ test("rotation prunes the oldest topic rows and a legacy append cannot inherit t
   assert.deepEqual(Object.keys(latest.topicHistory), ["3", "30"]);
   assert.equal(latest.topicAttempt, 32);
 });
+
+for (const changed of ["session", "stats"]) {
+  test("a last-minute change to " + changed + " prevents both clearing the quiz and recording its score", async () => {
+    const storage = new Map();
+    const session = "csa.session";
+    const stats = "csa.stats";
+    const get = await boot([single], storage);
+    get("startBtn").click();
+    const initial = storage.get(session);
+    const replacement = changed === "session"
+      ? JSON.stringify({ ...JSON.parse(initial), elapsed: 360 })
+      : JSON.stringify({ attempts: 8, best: 100 });
+    const read = storage.get.bind(storage);
+    let reads = 0;
+    storage.get = (name) => {
+      if (name === "csa." + changed && ++reads === 2) storage.set(name, replacement);
+      return read(name);
+    };
+    get("finishBtn").click();
+    storage.get = read;
+    assert.ok(reads >= 2);
+    assert.equal(get("scoreNotice").hidden, false);
+    assert.equal(storage.get(session), changed === "session" ? replacement : initial);
+    assert.equal(storage.get(stats), changed === "stats" ? replacement : undefined);
+  });
+}

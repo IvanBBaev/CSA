@@ -290,9 +290,9 @@
     return valid;
   }
 
-  const loadStats = () => {
+  const loadStats = (raw = readSaved(LS.stats)) => {
     let saved;
-    try { saved = JSON.parse(readSaved(LS.stats)); }
+    try { saved = JSON.parse(raw); }
     catch { return {}; }
     if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
     const attempts = Number.isSafeInteger(saved.attempts) && saved.attempts >= 0 &&
@@ -505,10 +505,17 @@
     savedQuiz = JSON.stringify(slim);
     writeSaved(LS.session, savedQuiz);
   };
-  const clearSession = () => {
-    if (canSaveQuiz()) writeSaved(LS.session, null);
+  function retireQuiz(previousStats) {
+    if (!canRecordScore()) return false;
+    // A replacement may have arrived while checking the other storage key.
+    // Keep the new history and the saved attempt together on a conflict.
+    if (readSaved(LS.stats) !== previousStats || readSaved(LS.session) !== savedQuiz) {
+      return stopSavingQuiz();
+    }
+    writeSaved(LS.session, null);
     savedQuiz = undefined;
-  };
+    return true;
+  }
   // A repeated question would count twice towards the pass mark. Check the
   // whole saved order against this bank before restoring any of the answers.
   function canResume(saved) {
@@ -1415,7 +1422,8 @@
     const pct = graded ? displayPercent((correct * 100) / graded) : 0;
 
     // persist stats
-    const st = loadStats();
+    const previousStats = readSaved(LS.stats);
+    const st = loadStats(previousStats);
     const earlier = st.topicHistory || {};
     if (st.topicCounts) earlier[st.attempts] = st.topicCounts;
     const current = [...topics.values()];
@@ -1438,9 +1446,8 @@
     st.histAt = [...(st.histAt || []), Date.now()].slice(-30);
     st.lastPct = pct;
     // A second tab may have finished this quiz, even while the dialog was open.
-    const currentQuiz = canRecordScore();
+    const currentQuiz = retireQuiz(previousStats);
     $("scoreNotice").hidden = currentQuiz;
-    clearSession();
     if (currentQuiz) {
       // If removal failed, the durable quiz is still visible to other tabs.
       // Remember only that ID with the grade, even across a later tab-only run.
