@@ -1823,10 +1823,28 @@
       correctFlags.forEach((id) => appendAnswer(card, id, "Correct"));
       list.appendChild(card);
     }
-    connectReview(list, entries);
+    const extend = connectReview(list, entries);
+    const more = $("moreAnswersBtn");
+    const remaining = S.order.filter((id) => !S.flagged.has(id) && gradeOne(qById(id)) === "correct");
+    more.hidden = more.disabled = !remaining.length;
+    more.textContent = `Show remaining correct answers (${remaining.length})`;
+    const graded = S;
+    more.onclick = () => {
+      if (S !== graded || !S.finished || more.disabled) return;
+      more.hidden = more.disabled = true;
+      // Build these answers only on request. Leave the existing review
+      // elements, keyboard targets and practice choices in place.
+      const first = entries.length;
+      const card = el("div", "card");
+      card.appendChild(el("div", "section-title", `Other correct answers (${remaining.length})`));
+      remaining.forEach((id) => appendAnswer(card, id, "Correct"));
+      list.appendChild(card);
+      if (extend) extend(first);
+      else connectReview(list, entries, true);
+    };
   }
 
-  function connectReview(list, entries) {
+  function connectReview(list, entries, focusFirst = false) {
     const attempt = S;
     const target = $("reviewTarget");
     const jump = $("reviewJumpBtn");
@@ -1853,7 +1871,7 @@
       const ids = attempt.order.filter((id) => selected.has(id));
       retryQuestions(ids, { keepOrder: true, mode: "practice" });
     };
-    entries.forEach(({ id, item, result }, index) => {
+    function addTarget({ id, item, result }, index) {
       const flag = S.flagged.has(id) ? " · Flagged" : "";
       const label = `Question ${positions.get(id)} · #${id} · ${result}${flag}`;
       const option = el("option");
@@ -1883,7 +1901,8 @@
       item.setAttribute("aria-label", label);
       item.setAttribute("aria-describedby", "reviewKeys");
       indexOf.set(item, index);
-    });
+    }
+    entries.forEach(addTarget);
     target.value = "0";
     function visit(index) {
       if (S !== attempt || !S.finished || !entries[index]) return;
@@ -1914,6 +1933,11 @@
         default: return;
       }
       event.preventDefault();
+    };
+    if (focusFirst) visit(0);
+    return (first) => {
+      for (let i = first; i < entries.length; i++) addTarget(entries[i], i);
+      visit(first);
     };
   }
 

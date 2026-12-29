@@ -2521,6 +2521,13 @@ test("a perfect unflagged attempt has no inactive review controls in the tab ord
   assert.equal(get("reviewJumpBtn").disabled, true);
   assert.equal(get("reviewList").onkeydown, null);
   assert.equal(get("reviewList")["aria-describedby"], undefined);
+  assert.equal(get("moreAnswersBtn").hidden, false);
+  get("moreAnswersBtn").click();
+  assert.equal(get("reviewJump").classList.contains("hidden"), false);
+  assert.equal(get("reviewTarget").disabled, false);
+  assert.equal(get("reviewTarget").children.length, 1);
+  assert.match(get("reviewTarget").children[0].textContent, /Correct/);
+  assert.equal(get("moreAnswersBtn").hidden, true);
 });
 
 function practiceBox(entry) {
@@ -2890,4 +2897,44 @@ test("jump by quiz number across a filter without losing answers or submitting t
   submit("1");
   assert.equal(JSON.parse(storage.get(key)).idx, 1);
   assert.equal(storage.has("csa.stats"), false);
+});
+
+test("additional correct answers extend the review once without losing selected practice items", async () => {
+  const key = "csa.session";
+  const answers = { 11: ["B"], 22: ["A"], 23: ["B"] };
+  const storage = new Map([[key, JSON.stringify({
+    mode: "exam", order: [11, 22, 23], answers, flagged: [23],
+  })]]);
+  const bank = [single, { ...single, id: 22 }, { ...single, id: 23 }];
+  const get = await boot(bank, storage);
+  const focused = get.focused;
+  get("resumeBtn").click();
+  get("finishBtn").click();
+  const prior = storage.get("csa.stats");
+  const list = get("reviewList");
+  const picker = get("reviewTarget");
+  const wrong = practiceBox(list.children[0].children[1]);
+  wrong.checked = true;
+  wrong.onchange();
+  assert.equal(picker.children.length, 2);
+  assert.equal(get("moreAnswersBtn").textContent, "Show remaining correct answers (1)");
+  const expand = get("moreAnswersBtn").onclick;
+  expand();
+  expand();
+  assert.equal(list.children.length, 3);
+  assert.equal(picker.children.length, 3);
+  assert.match(picker.children[0].textContent, /Selected/);
+  assert.match(picker.children[1].textContent, /#23 .*Correct .*Flagged/);
+  assert.match(picker.children[2].textContent, /Question 1 .*#11 .*Correct/);
+  const item = list.children[2].children[1];
+  assert.equal(focused(), item);
+  const correct = practiceBox(item);
+  correct.checked = true;
+  correct.onchange();
+  assert.match(get("practiceSelection").textContent, /^2 questions/);
+  get("practiceSelectionBtn").click();
+  assert.deepEqual(JSON.parse(storage.get(key)).order, [11, 22]);
+  assert.equal(storage.get("csa.stats"), prior);
+  expand();
+  assert.equal(list.children.length, 3);
 });

@@ -285,6 +285,11 @@ and its original question ID. From **Review answers**, press **Down** to
 focus the first answer. **Up** and **Down** move between answers, **Home**
 and **End** jump to the ends, and **Escape** returns to the question picker.
 
+Choose **Show remaining correct answers** to review unflagged correct
+answers too, even after a perfect score. This opens the first additional
+answer and keeps your earlier practice selections. Flagged answers appear
+only once.
+
 Use **Include in practice** to combine questions from different sections.
 Press **Escape** from a checkbox to return to the picker. **Practice selected
 questions** starts a fresh practice set in the original quiz order, keeping
