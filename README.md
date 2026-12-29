@@ -134,7 +134,9 @@ original questions even when another topic is selected.
 Select **Only questions with illustrations** to combine image practice with a
 topic or question type. **Practice missed illustrations** on the results screen
 starts a practice set with only incorrect and skipped illustrated questions.
-The review still links each illustration to its full-size version.
+Choose **Actual size** in a review to inspect an illustration without leaving
+the answer. Scroll with the arrow keys or touch. Press Escape to fit the image
+again and return focus to the button. The full-size link still opens a new tab.
 
 On the results screen, choose a topic to retry its incorrect and skipped
 questions with immediate feedback. Topics are estimated from question wording. The largest set appears first.

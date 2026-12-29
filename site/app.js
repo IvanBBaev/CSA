@@ -1188,12 +1188,13 @@
     fig.innerHTML = "";
     fig.classList.toggle("hidden", !q.image);
     if (!q.image) return;
+    const viewport = fullSize ? el("div", "review-viewport") : fig;
     const image = el("img");
     image.alt = q.imageAlt;
     image.loading = attempt ? "eager" : "lazy";
     image.onerror = () => {
-      if (image.parentNode !== fig) return;
-      const refocus = document.activeElement === image;
+      if (fig.isConnected === false || image.parentNode !== viewport || (fullSize && viewport.parentNode !== fig)) return;
+      const refocus = document.activeElement === image || fig.contains(document.activeElement);
       fig.innerHTML = "";
       const description = el("p", "image-fallback");
       description.setAttribute("role", "status");
@@ -1210,7 +1211,8 @@
     };
     const path = q.image.split("/").map(encodeURIComponent).join("/");
     image.src = attempt ? path + "?retry=" + attempt : path;
-    fig.appendChild(image);
+    viewport.appendChild(image);
+    if (fullSize) fig.appendChild(viewport);
     if (attempt) {
       image.tabIndex = -1;
       image.focus({ preventScroll: true });
@@ -1222,6 +1224,28 @@
       link.rel = "noopener noreferrer";
       link.setAttribute("aria-label", `Open full-size illustration for question ${q.id} (new tab)`);
       fig.appendChild(link);
+      const zoom = el("button", "btn-ghost", "Actual size");
+      zoom.setAttribute("aria-label", `Actual size for question ${q.id}`);
+      zoom.setAttribute("aria-pressed", "false");
+      viewport.setAttribute("role", "group");
+      viewport.setAttribute("aria-label", `Illustration for question ${q.id}. Use arrow keys to scroll at actual size. Press Escape to fit.`);
+      viewport.tabIndex = -1;
+      function setSize(actual) {
+        if (fig.isConnected === false || viewport.parentNode !== fig) return;
+        viewport.classList.toggle("actual-size", actual);
+        viewport.tabIndex = actual ? 0 : -1;
+        viewport.scrollLeft = viewport.scrollTop = 0;
+        zoom.setAttribute("aria-pressed", String(actual));
+        (actual ? viewport : zoom).focus();
+      }
+      zoom.onclick = () => setSize(!viewport.classList.contains("actual-size"));
+      viewport.onkeydown = (event) => {
+        if (event.key !== "Escape" || !viewport.classList.contains("actual-size") || event.defaultPrevented ||
+            event.isComposing || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+        event.preventDefault();
+        setSize(false);
+      };
+      fig.appendChild(zoom);
     }
   }
 
