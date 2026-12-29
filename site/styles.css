@@ -205,6 +205,8 @@ a { color: var(--blue); }
 /* Optional UI screenshot attached to a question. Kept on a light backdrop so
    white ServiceNow screenshots stay legible in the dark theme. */
 .qimage { margin: 0 0 18px; }
+.qimage .image-fallback { margin: 0 0 8px; overflow-wrap: anywhere; }
+.qimage :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 .qimage img {
   display: block; max-width: 100%; height: auto;
   border: 1px solid var(--border); border-radius: 10px;

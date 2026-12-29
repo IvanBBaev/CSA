@@ -746,19 +746,37 @@
   }
 
   // Optional illustration attached to a question (ServiceNow UI screenshot).
-  function renderImage(q, fig = $("qImage"), fullSize = false) {
+  function renderImage(q, fig = $("qImage"), fullSize = false, attempt = 0) {
     fig.innerHTML = "";
     fig.classList.toggle("hidden", !q.image);
     if (!q.image) return;
     const image = el("img");
     image.alt = q.imageAlt;
-    image.loading = "lazy";
+    image.loading = attempt ? "eager" : "lazy";
     image.onerror = () => {
       if (image.parentNode !== fig) return;
-      fig.textContent = "Image unavailable. " + q.imageAlt;
+      const refocus = document.activeElement === image;
+      fig.innerHTML = "";
+      const description = el("p", "image-fallback");
+      description.setAttribute("role", "status");
+      fig.appendChild(description);
+      description.textContent = "Image unavailable. " + q.imageAlt;
+      const retry = el("button", "btn-ghost", "Retry illustration");
+      retry.setAttribute("aria-label", `Retry illustration for question ${q.id}`);
+      retry.onclick = () => {
+        if (retry.parentNode !== fig) return;
+        renderImage(q, fig, fullSize, attempt + 1);
+      };
+      fig.appendChild(retry);
+      if (refocus) retry.focus({ preventScroll: true });
     };
-    image.src = q.image.split("/").map(encodeURIComponent).join("/");
+    const path = q.image.split("/").map(encodeURIComponent).join("/");
+    image.src = attempt ? path + "?retry=" + attempt : path;
     fig.appendChild(image);
+    if (attempt) {
+      image.tabIndex = -1;
+      image.focus({ preventScroll: true });
+    }
     if (fullSize) {
       const link = el("a", "review-image-link", "Open full-size illustration (new tab)");
       link.href = image.src;

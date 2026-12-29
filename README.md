@@ -146,6 +146,8 @@ The importer checks that each answer refers to a distinct option and that
 a multiple-answer question has at least two keys before writing the bank.
 The browser checks the keys, image paths and descriptions before using a
 saved quiz. A failed load leaves the current answers and scores unchanged.
+If an illustration fails to load, its description remains available. Select
+**Retry illustration** in the quiz or the review to reload only that image.
 
 Requires `poppler` (`brew install poppler`) for `pdftotext`.
 

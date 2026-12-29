@@ -155,7 +155,7 @@ test("images expose their description, survive a late error, and clear on a text
   image.onerror();
   assert.equal(figure.children[0].alt, second.imageAlt);
   figure.children[0].onerror();
-  assert.equal(figure.textContent, "Image unavailable. " + second.imageAlt);
+  assert.equal(figure.children[0].textContent, "Image unavailable. " + second.imageAlt);
   get("nextBtn").click();
   assert.ok(figure.classList.contains("hidden"));
   assert.equal(figure.children.length, 0);
@@ -1322,4 +1322,59 @@ test("a perfect score offers no missed topic sets", async () => {
   get("finishBtn").click();
   assert.equal(get("focusSet").classList.contains("hidden"), true);
   assert.equal(get("focusChoices").children.length, 0);
+});
+
+test("retry keeps the answer, ignores stale image events and does not steal focus on later failures", async () => {
+  const q = { ...single, image: "images/one diagram.png", imageAlt: "<Square> & circle." };
+  const get = await boot([q, { ...single, id: 12 }], new Map());
+  get("startBtn").click();
+  get("qOptions").children[1].click();
+  const figure = get("qImage");
+  const [first] = figure.children;
+  first.onerror();
+  const [message, retry] = figure.children;
+  assert.equal(message.role, "status");
+  assert.equal(message.textContent, "Image unavailable. " + q.imageAlt);
+  assert.equal(retry["aria-label"], "Retry illustration for question 11");
+  retry.click();
+  const [second] = figure.children;
+  assert.equal(second.src, "images/one%20diagram.png?retry=1");
+  assert.equal(second.alt, q.imageAlt);
+  assert.equal(get.focused(), second);
+  first.onerror();
+  retry.click();
+  assert.equal(figure.children[0], second);
+  second.onerror();
+  assert.equal(get.focused(), figure.children[1]);
+  figure.children[1].click();
+  const [third] = figure.children;
+  assert.equal(third.src, "images/one%20diagram.png?retry=2");
+  const selected = get("qOptions").children[1];
+  selected.focus();
+  third.onerror();
+  assert.equal(get.focused(), selected);
+  assert.equal(selected["aria-pressed"], "true");
+  const stale = figure.children[1];
+  get("nextBtn").click();
+  stale.click();
+  assert.equal(figure.children.length, 0);
+});
+
+test("review retries restore the separate full-size link without changing the grade", async () => {
+  const q = { ...single, image: "images/one.png", imageAlt: "A star." };
+  const get = await boot([q], new Map());
+  get("startBtn").click();
+  get("qOptions").children[0].click();
+  get("finishBtn").click();
+  const [wrong] = get("reviewList").children;
+  const figure = wrong.children[1].children.find((node) => node.classList.contains("qimage"));
+  const score = get("scorePct").textContent;
+  figure.children[0].onerror();
+  assert.equal(figure.children[1].tagName, "BUTTON");
+  figure.children[1].click();
+  const [image, link] = figure.children;
+  assert.equal(link.href, image.src);
+  assert.equal(link.rel, "noopener noreferrer");
+  assert.match(link["aria-label"], /question 11/);
+  assert.equal(get("scorePct").textContent, score);
 });
