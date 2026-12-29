@@ -2129,11 +2129,11 @@
       savedQuiz = attemptId = undefined;
       clearQuizNotices();
     } else if (!replaceQuiz()) return;
+    // A retry can reshuffle questions independently of the choices.
+    // Carry only the displayed options of the questions being retried.
     const shuffleMap = {};
-    if (keepOrder) {
-      for (const id of ids) {
-        if (S.shuffleMap[id]) shuffleMap[id] = S.shuffleMap[id];
-      }
+    for (const id of ids) {
+      if (S.shuffleMap[id]) shuffleMap[id] = S.shuffleMap[id];
     }
     S = {
       copyOnly, mode, order: keepOrder ? ids : shuffle(ids), answers: {},

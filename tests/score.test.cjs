@@ -3272,3 +3272,34 @@ test("recovered repeated letters cannot hide unfinished choices or repair a grad
   get("finishBtn").click();
   assert.equal(get("rCorrect").textContent, 1);
 });
+
+test("wrong and flagged retries keep only their own shuffled options through a reload", async () => {
+  const options = ["A", "B", "C"].map((letter) => ({ letter, text: "Choice " + letter }));
+  const bank = [22, 23].map((id) => ({ id, type: "single", text: "Pick " + id, options, correct: ["A"] }));
+  const key = "csa.session";
+  const displayed = (view) => Array.from(view("qOptions").children, (button) => button.dataset.letter);
+  for (const action of ["retryWrongBtn", "retryFlaggedBtn"]) {
+    const saved = {
+      mode: "exam", order: [22, 23], flagged: [22], answers: { 22: ["C"], 23: ["A"] },
+      shuffleMap: { 22: [2, 0, 1], 23: [1, 0, 2] },
+    };
+    const storage = new Map([[key, JSON.stringify(saved)]]);
+    const get = await boot(bank, storage);
+    get("resumeBtn").click();
+    get("finishBtn").click();
+    get(action).click();
+    const retry = JSON.parse(storage.get(key));
+    assert.deepEqual(retry.order, [22]);
+    assert.deepEqual(retry.shuffleMap, { 22: [2, 0, 1] });
+    assert.deepEqual(retry.flagged, []);
+    assert.deepEqual(retry.answers, {});
+    assert.deepEqual(displayed(get), ["C", "A", "B"]);
+    const resumed = await boot(bank, storage);
+    resumed("resumeBtn").click();
+    assert.deepEqual(displayed(resumed), ["C", "A", "B"]);
+    resumed("qOptions").children[1].click();
+    assert.deepEqual(JSON.parse(storage.get(key)).answers, { 22: ["A"] });
+    resumed("finishBtn").click();
+    assert.equal(Number(resumed("rCorrect").textContent), 1);
+  }
+});
