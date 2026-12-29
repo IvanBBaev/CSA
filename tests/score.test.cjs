@@ -1934,3 +1934,51 @@ test("repeated matching count hints may load but stay hidden as a group", async 
     assert.equal(get("qText").innerHTML, show ? text : "Pick a shape.");
   }
 });
+
+test("the topic picker uses result labels before duplicate removal, limits and shuffle", async () => {
+  const storage = new Map();
+  const question = { ...single, text: "Which report is shown?" };
+  const duplicate = { ...question, id: 12 };
+  const tagged = { ...single, id: 13, topic: "Reports" };
+  const mixed = { ...single, id: 14, text: "Reports and tables" };
+  const bank = [question, duplicate, tagged, mixed, { ...single, id: 15 }];
+  const get = await boot(bank, storage);
+  const topic = get("studyTopic");
+  const labels = ["Reports", "Mixed topics", "Unclassified"].sort((a, b) => a.localeCompare(b));
+  assert.deepEqual(topic.children.map((o) => o.textContent), ["All topics", ...labels]);
+  topic.value = "Reports";
+  topic.onchange();
+  assert.equal(get("topicPool").textContent, "3 matching questions");
+  get("dedupe").checked = true;
+  get("dedupe").onchange();
+  assert.equal(get("topicPool").textContent, "2 matching questions");
+  assert.equal(get("countAll").textContent, "All (2)");
+  assert.equal(Number(get("statTotal").textContent), 2);
+  get("startBtn").click();
+  assert.deepEqual(JSON.parse(storage.get("csa.session")).order, [11, 13]);
+
+  const resumed = await boot(bank, storage);
+  resumed("studyTopic").value = "Mixed topics";
+  resumed("studyTopic").onchange();
+  assert.equal(resumed("topicPool").textContent, "1 matching question");
+  resumed("resumeBtn").click();
+  assert.deepEqual(JSON.parse(storage.get("csa.session")).order, [11, 13]);
+});
+
+test("a topic with no matching types leaves the saved quiz untouched", async () => {
+  const saved = JSON.stringify({ order: [11], mode: "exam", answers: { 11: ["B"] } });
+  const storage = new Map([["csa.session", saved]]);
+  const get = await boot([single, {
+    ...single, id: 16, type: "multi", text: "Pick the pair. (Choose two.)", topic: "Knowledge", correct: ["A", "B"],
+  }], storage);
+  get("studyTopic").value = "Knowledge";
+  get("incMulti").checked = false;
+  get("incMulti").onchange();
+  assert.equal(get("topicPool").textContent, "0 matching questions");
+  get("startBtn").click();
+  assert.equal(get("toast").textContent, "No questions match this topic and these filters");
+  assert.equal(storage.get("csa.session"), saved);
+  get("studyTopic").value = "";
+  get("studyTopic").onchange();
+  assert.equal(get("topicPool").textContent, "1 matching question");
+});

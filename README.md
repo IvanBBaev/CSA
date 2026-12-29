@@ -103,6 +103,11 @@ available. Older scores keep their original numbers and dates.
 
 ## Practice by topic
 
+Choose **Study topic** before starting to use one of the groups shown in
+results. The count updates with the other filters before the question limit
+and shuffle apply. **All topics** clears this filter. A saved quiz keeps its
+original questions even when another topic is selected.
+
 On the results screen, choose a topic to retry its incorrect and skipped
 questions with immediate feedback. Topics are estimated from question wording. The largest set appears first.
 The retry keeps question order, flags and shuffled choices. Previous answers

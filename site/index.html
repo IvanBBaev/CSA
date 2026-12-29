@@ -83,7 +83,7 @@
           <button type="button" data-count="60" aria-pressed="false">60</button>
           <button type="button" data-count="100" aria-pressed="false">100</button>
           <button type="button" data-count="200" aria-pressed="false">200</button>
-          <button type="button" data-count="all" aria-pressed="true">All</button>
+          <button type="button" id="countAll" data-count="all" aria-pressed="true">All</button>
         </div>
       </div>
 
@@ -91,6 +91,14 @@
         <label class="title">Include question types</label>
         <div class="check-row"><input type="checkbox" id="incSingle" checked /><label for="incSingle">Single-answer</label></div>
         <div class="check-row"><input type="checkbox" id="incMulti" checked /><label for="incMulti">Multi-answer (choose two/three/…)</label></div>
+      </div>
+
+      <div class="field">
+        <div class="check-row shortcut-choice">
+          <label for="studyTopic">Study topic</label>
+          <select id="studyTopic" aria-describedby="topicPool"></select>
+        </div>
+        <p id="topicPool" class="muted" role="status"></p>
       </div>
 
       <div class="field">
