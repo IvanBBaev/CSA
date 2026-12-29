@@ -62,6 +62,14 @@ They are local study aids. Only the most recent attempt's counts by topic are
 kept alongside the scores and included in a backup. Older histories still load.
 After restoring one without topic counts, finish two graded attempts to compare.
 
+## Moving through the question overview
+
+Tab into the question numbers once. Use arrows to move between visible
+questions and Home or End to reach the first or last match. Press Enter to
+open a question or Escape to close the overview. Moving focus leaves the
+current question and its answers unchanged. With letter shortcuts enabled,
+Shift+F changes the flag of the focused number.
+
 ## Keyboard layout
 
 The default **Letter shortcuts** setting uses typed letters. Choose **Physical keys**

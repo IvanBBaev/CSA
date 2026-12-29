@@ -177,7 +177,8 @@
           <button type="button" class="btn-ghost" id="gridFlaggedBtn" aria-pressed="false" aria-controls="grid">Flagged</button>
           <span id="gridMatches" role="status"></span>
         </div>
-        <div class="grid" id="grid"></div>
+        <p id="gridHelp" class="kbd-hint">Use arrows, Home or End to move. Enter opens a question. Escape closes the overview.</p>
+        <div class="grid" id="grid" role="group" aria-label="Question numbers" aria-describedby="gridHelp"></div>
         <div class="legend">
           <span id="countLegend" class="hidden"><i class="dot count-mismatch"></i> Check selection count</span>
           <span><i class="dot" style="background:var(--accent-soft);border-color:var(--accent-dim)"></i> Answered</span>

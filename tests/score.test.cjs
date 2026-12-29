@@ -1773,3 +1773,50 @@ test("letter controls respect the device layout and can be disabled without losi
   assert.equal(resumed.press("Enter"), false);
   assert.deepEqual(answers(), ["B"]);
 });
+
+test("arrow keys move through the visible overview without navigating or submitting a quiz", async () => {
+  const bank = Array.from({ length: 5 }, (_, i) => ({ ...single, id: 21 + i, text: "Question " + (i + 1) }));
+  const key = "csa.session";
+  const storage = new Map([[key, JSON.stringify({
+    order: [25, 21, 22, 23, 24], idx: 4, mode: "exam", answers: {}, flagged: [21],
+  })]]);
+  const get = await boot(bank, storage);
+  get("resumeBtn").click();
+  const focused = get.focused;
+  const keyOn = (cell, key, extra) => { cell.focus(); get.press(key, extra); };
+  get("gridToggle").click();
+  const cells = () => [...get("grid").children];
+  const stops = () => cells().filter((cell) => cell.tabIndex === 0);
+  assert.deepEqual(stops().map((cell) => cell.dataset.question), ["24"]);
+  cells().forEach((cell, index) => { cell.offsetTop = 50 * Math.floor(index / 3); });
+  keyOn(cells()[4], "ArrowRight");
+  assert.equal(focused(), cells()[4]);
+  assert.equal(storage.has("csa.stats"), false);
+  keyOn(cells()[4], "ArrowUp");
+  assert.equal(focused(), cells()[1]);
+  keyOn(cells()[1], "ArrowRight");
+  assert.equal(focused(), cells()[2]);
+  keyOn(cells()[2], "ArrowDown");
+  assert.equal(focused(), cells()[4]);
+  keyOn(cells()[4], "Home");
+  assert.equal(focused(), cells()[0]);
+  keyOn(cells()[0], "End");
+  keyOn(cells()[4], "ArrowLeft");
+  assert.deepEqual(stops().map((cell) => cell.dataset.question), ["23"]);
+  keyOn(cells()[3], "a");
+  keyOn(cells()[3], "F", { shiftKey: true });
+  assert.equal(focused(), cells()[3]);
+  const saved = JSON.parse(storage.get(key));
+  assert.deepEqual(saved.flagged, [21, 23]);
+  assert.deepEqual(saved.answers, {});
+  assert.equal(saved.idx, 4);
+  assert.equal(get("flagBtn")["aria-pressed"], "false");
+  get("gridFlaggedBtn").focus();
+  get("gridFlaggedBtn").click();
+  assert.deepEqual(stops().map((cell) => cell.dataset.question), ["21"]);
+  keyOn(cells()[0], "End");
+  assert.equal(focused(), cells()[1]);
+  keyOn(cells()[1], "Enter");
+  assert.equal(JSON.parse(storage.get(key)).idx, 3);
+  assert.equal(focused(), get("qText"));
+});

@@ -1110,14 +1110,14 @@
     if (S.idx === S.order.length - 1) finish();
     else go(1);
   };
-  $("flagBtn").onclick = () => {
-    const q = curQ();
-    if (S.flagged.has(q.id)) S.flagged.delete(q.id);
-    else S.flagged.add(q.id);
-    renderBadges(q);
+  function toggleFlag(id) {
+    if (S.flagged.has(id)) S.flagged.delete(id);
+    else S.flagged.add(id);
+    renderBadges(curQ());
     if (!$("gridPanel").classList.contains("hidden")) renderGrid();
     saveSession();
-  };
+  }
+  $("flagBtn").onclick = () => toggleFlag(curQ().id);
   const gridViews = {
     all: $("gridAllBtn"),
     unfinished: $("gridOpenBtn"),
@@ -1155,6 +1155,41 @@
     }
   };
 
+  // Only the visible buttons participate. Arrow navigation must not grade
+  // a quiz when the active question happens to be the last one.
+  function moveGridFocus(event, grid) {
+    const cells = [...grid.children];
+    const index = cells.indexOf(event.target);
+    if (index < 0) return;
+    let next = index;
+    switch (event.key) {
+      case "Home": next = 0; break;
+      case "End": next = cells.length - 1; break;
+      case "ArrowLeft": next--; break;
+      case "ArrowRight": next++; break;
+      case "ArrowUp":
+      case "ArrowDown": {
+        // CSS lays out a different number of columns after a resize or zoom.
+        const width = cells.findIndex((cell) => cell.offsetTop !== cells[0].offsetTop);
+        if (width > 0) {
+          if (event.key === "ArrowUp") next -= width;
+          else if ((Math.floor(index / width) + 1) * width < cells.length) {
+            next = Math.min(index + width, cells.length - 1);
+          }
+        }
+        break;
+      }
+      default: return;
+    }
+    event.preventDefault();
+    if (cells[next] && index !== next) {
+      const previous = cells.find((cell) => cell.tabIndex === 0);
+      if (previous) previous.tabIndex = -1;
+      cells[next].tabIndex = 0;
+      cells[next].focus();
+    }
+  }
+
   function renderGrid() {
     const g = $("grid");
     const focusIndex = [...g.children].indexOf(document.activeElement);
@@ -1172,6 +1207,7 @@
       if (gridView === "unfinished" && state === "answered") return;
       const c = el("button", "gcell", String(i + 1));
       c.dataset.question = String(id);
+      c.tabIndex = -1;
       if (focused === c.dataset.question) restore = c;
       c.classList.add(state === "mismatch" ? "count-mismatch" : state);
       if (S.flagged.has(id)) c.classList.add("flagged");
@@ -1187,11 +1223,12 @@
     const count = g.children.length;
     const matches = count ? `Showing ${count} of ${S.order.length}` : "No matching questions";
     if ($("gridMatches").textContent !== matches) $("gridMatches").textContent = matches;
-    if (focusIndex >= 0) {
-      // A shortcut may remove the current cell from the filtered list.
-      const adjacent = g.children[Math.min(focusIndex, count - 1)];
-      (restore || adjacent || gridViews[gridView]).focus({ preventScroll: true });
-    }
+    // A shortcut may remove the focused cell from the filtered list.
+    const current = [...g.children].find((cell) => cell.dataset.question === String(S.order[S.idx]));
+    const nearby = focusIndex < 0 ? null : g.children[Math.min(focusIndex, count - 1)];
+    const stop = restore || nearby || current || g.children[0];
+    if (stop) stop.tabIndex = 0;
+    if (focusIndex >= 0) (stop || gridViews[gridView]).focus({ preventScroll: true });
   }
 
   // ---------- finish & score ----------
@@ -1574,8 +1611,18 @@
       if (e.repeat) e.preventDefault();
       return;
     }
-    const q = curQ();
     const k = letterShortcut(e);
+    const grid = $("grid");
+    if (!$("gridPanel").classList.contains("hidden") && grid.contains(target)) {
+      if (e.shiftKey && k === "F" && target.dataset.question) {
+        e.preventDefault();
+        if (!e.repeat) toggleFlag(Number(target.dataset.question));
+      } else {
+        moveGridFocus(e, grid);
+      }
+      return;
+    }
+    const q = curQ();
     const option = /^[A-K]$/.test(k) && q.options.some((o) => o.letter === k);
     let action;
     if (k === "F" && (e.shiftKey || !option)) action = () => $("flagBtn").click();
