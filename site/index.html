@@ -30,6 +30,10 @@
       <button type="button" class="btn-ghost" id="storageRetryBtn">Try saving again</button>
     </p>
     <p id="storageStatus" tabindex="-1" role="status" hidden></p>
+    <p id="copyNotice" role="status" hidden>
+      You are working on a copy. Progress and scores for this quiz and its retries stay in this tab.
+      Pause and download the quiz to keep your progress.
+    </p>
     <!-- ========== START SCREEN ========== -->
     <section id="bankLoading" class="card" aria-labelledby="bankStatus">
       <p id="bankStatus" role="status">Loading questions…</p>
@@ -87,6 +91,7 @@
       <details class="history-backup">
         <summary>Restore a paused quiz</summary>
         <p>Pause a quiz to download it. Restoring replaces the saved quiz after confirmation and leaves your scores unchanged.</p>
+        <label><input type="checkbox" id="quizCopy" /> Open a copy without saving progress or scores</label>
         <label for="quizFile">Choose a CSA quiz file</label>
         <input type="file" id="quizFile" accept=".json,application/json" />
         <p role="status" id="quizImportStatus"></p>

@@ -136,6 +136,11 @@ Keep it private. On the start screen use **Restore a paused quiz** to
 import a matching file up to 256 KiB. Only a confirmed restore with working
 browser storage replaces the saved quiz. Select **Resume** to continue.
 
+Select **Open a copy** before choosing the file to keep your saved quiz
+and scores intact. This also works when browser storage is blocked. The
+copy opens paused. Its retries stay in this tab too. Use **Download quiz**
+during a pause to keep a copy of your latest answers before leaving.
+
 Choose **Pause** to hide the current question and stop the clock. **Continue
 quiz** returns to the same answers and flags without changing the order.
 **Return home** takes you to the start screen. If another tab has replaced

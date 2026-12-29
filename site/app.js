@@ -451,6 +451,9 @@
   function followQuiz(raw, id) {
     savedQuiz = raw;
     attemptId = validAttempt(id) ? id : crypto.getRandomValues(new Uint32Array(2)).join("-");
+    clearQuizNotices();
+  }
+  function clearQuizNotices() {
     $("sessionNotice").hidden = true;
     $("pausedConflict").hidden = true;
     $("replaceNotice").hidden = true;
@@ -467,7 +470,7 @@
     return false;
   }
   function canSaveQuiz() {
-    if (savedQuiz === undefined) return false;
+    if (S?.copyOnly || savedQuiz === undefined) return false;
     if (readSaved(LS.session) === savedQuiz && !closedQuiz(attemptId)) return true;
     return stopSavingQuiz();
   }
@@ -500,8 +503,8 @@
   const saveSession = () => {
     if (!S || S.finished) return;
     sampleClock();
-    const slim = { attemptId, ...quizSnapshot() };
     if (!canSaveQuiz()) return;
+    const slim = { attemptId, ...quizSnapshot() };
     savedQuiz = JSON.stringify(slim);
     writeSaved(LS.session, savedQuiz);
   };
@@ -658,19 +661,30 @@
     const file = input.files[0];
     if (!file || input.disabled) return;
     const status = $("quizImportStatus");
-    input.disabled = true;
+    const option = $("quizCopy");
+    const copyOnly = !!option.checked;
+    input.disabled = option.disabled = true;
     try {
-      if (!BANK.length || S || temporary.has(LS.session)) {
+      if (!BANK.length || S || (!copyOnly && temporary.has(LS.session))) {
         status.textContent = "Load the questions and restore browser storage first.";
         return;
       }
-      const original = localStorage.getItem(LS.session);
+      const original = copyOnly ? null : localStorage.getItem(LS.session);
       let quiz;
       try {
         if (file.size <= quizFileLimit) quiz = readQuizFile(JSON.parse(await file.text()));
       } catch { /* Treat unreadable files as invalid. */ }
       if (!quiz) {
         status.textContent = "Choose a valid CSA quiz file of at most 256 KiB for this question bank.";
+        return;
+      }
+      if (copyOnly) {
+        if (S || $("screen-start").classList.contains("hidden")) {
+          status.textContent = "The quiz changed. Choose the file again to open a copy.";
+          return;
+        }
+        status.textContent = "Opened a copy. Your saved quiz and scores are unchanged.";
+        startSession(quiz, true);
         return;
       }
       const current = () => {
@@ -695,9 +709,10 @@
       status.textContent = "Quiz restored. Resume when you are ready.";
       $("resumeBtn").focus();
     } catch {
-      status.textContent = "Could not restore the quiz. Check browser storage.";
+      status.textContent = copyOnly ? "Could not open a copy of the quiz."
+        : "Could not restore the quiz. Check browser storage.";
     } finally {
-      input.disabled = false;
+      input.disabled = option.disabled = false;
       input.value = "";
     }
   };
@@ -913,7 +928,7 @@
     return { order, shuffleMap };
   }
 
-  function startSession(restore) {
+  function startSession(restore, copyOnly = false) {
     if (restore) {
       S = {
         mode: restore.mode, order: restore.order, answers: restore.answers || {},
@@ -934,6 +949,15 @@
         flagged: new Set(), idx: 0, elapsed: 0, shuffleMap: built.shuffleMap,
         finished: false, revealed: new Set(), showCounts: $("showCounts").checked,
       };
+    }
+    if (copyOnly) {
+      // Enter this mode only on a local choice, never on a field from a file.
+      savedQuiz = attemptId = undefined;
+      clearQuizNotices();
+      S.copyOnly = true;
+      S.openPending = true;
+      showPaused(true);
+      return;
     }
     show("quiz");
     startTimer();
@@ -1423,7 +1447,7 @@
     const pct = graded ? displayPercent((correct * 100) / graded) : 0;
 
     // persist stats
-    const previousStats = readSaved(LS.stats);
+    const previousStats = S.copyOnly ? null : readSaved(LS.stats);
     const st = loadStats(previousStats);
     const earlier = st.topicHistory || {};
     if (st.topicCounts) earlier[st.attempts] = st.topicCounts;
@@ -1447,8 +1471,8 @@
     st.histAt = [...(st.histAt || []), Date.now()].slice(-30);
     st.lastPct = pct;
     // A second tab may have finished this quiz, even while the dialog was open.
-    const currentQuiz = retireQuiz(previousStats);
-    $("scoreNotice").hidden = currentQuiz;
+    const currentQuiz = !S.copyOnly && retireQuiz(previousStats);
+    $("scoreNotice").hidden = currentQuiz || !!S.copyOnly;
     if (currentQuiz) {
       // If removal failed, the durable quiz is still visible to other tabs.
       // Remember only that ID with the grade, even across a later tab-only run.
@@ -1715,7 +1739,7 @@
   }
 
   function retryQuestions(ids, { keepOrder = false, mode = S.mode } = {}) {
-    if (!replaceQuiz()) return;
+    if (!S.copyOnly && !replaceQuiz()) return;
     const shuffleMap = {};
     if (keepOrder) {
       for (const id of ids) {
@@ -1723,7 +1747,7 @@
       }
     }
     S = {
-      mode, order: keepOrder ? ids : shuffle(ids), answers: {},
+      copyOnly: S.copyOnly, mode, order: keepOrder ? ids : shuffle(ids), answers: {},
       flagged: new Set(keepOrder ? ids.filter((id) => S.flagged.has(id)) : []),
       idx: 0, elapsed: 0, shuffleMap, finished: false, revealed: new Set(),
       showCounts: S.showCounts,
@@ -1787,6 +1811,9 @@
     if (!S || S.finished || !clock) return;
     saveSession();
     stopTimer();
+    showPaused(focus);
+  }
+  function showPaused(focus) {
     $("pausedInfo").textContent = `Question ${S.idx + 1} of ${S.order.length} · Time ${fmtTime(S.elapsed)}`;
     $("quizExportStatus").textContent = "";
     show("paused");
@@ -1798,7 +1825,10 @@
     canSaveQuiz();
     show("quiz");
     startTimer();
-    $("qText").focus();
+    if (S.openPending) {
+      S.openPending = false;
+      renderQuestion();
+    } else $("qText").focus();
   };
   $("pauseHomeBtn").onclick = () => $("homeBrand").click();
 
@@ -1808,8 +1838,12 @@
       return;
     }
     saveSession();
-    if (S && !S.finished && savedQuiz === undefined &&
-        !confirm("Another tab changed the saved quiz. Leave this attempt without saving it?")) return;
+    if (S && !S.finished && savedQuiz === undefined) {
+      const message = S.copyOnly
+        ? "Leave this copy? Download the paused quiz first to keep your changes."
+        : "Another tab changed the saved quiz. Leave this attempt without saving it?";
+      if (!confirm(message)) return;
+    }
     stopTimer();
     S = null;
     refreshStartStats();
@@ -1885,6 +1919,7 @@
 
   // ---------- screen switch ----------
   function show(name) {
+    $("copyNotice").hidden = !S?.copyOnly;
     if (name === "start" || name === "results") closeGrid();
     ["start", "quiz", "paused", "results"].forEach((s) =>
       $("screen-" + s).classList.toggle("hidden", s !== name)
