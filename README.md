@@ -140,6 +140,11 @@ While a file is opening, **Cancel quiz import** or **Cancel history import**
 lets you choose another file immediately. Leaving the start screen also
 cancels the pending import. A late file cannot replace your selection.
 
+Use **Open saved quiz as a copy** beside Resume to try a different answer
+without changing the original attempt. The copy opens paused, with the
+same order, flags and elapsed time. Updates to questions affect only the
+copy after confirmation. The score and retries stay out of your history.
+
 Select **Open a copy** before choosing the file to keep your saved quiz
 and scores intact. This also works when browser storage is blocked. The
 copy opens paused. Its retries stay in this tab too. Use **Download quiz**

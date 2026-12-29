@@ -1977,7 +1977,10 @@
 
   // ---------- start buttons ----------
   $("startBtn").onclick = () => startSession(null);
-  $("resumeBtn").onclick = () => {
+  $("resumeBtn").onclick = () => resumeQuiz(false);
+  $("resumeCopyBtn").onclick = () => resumeQuiz(true);
+  function resumeQuiz(copyOnly) {
+    if (S || $("screen-start").classList.contains("hidden")) return;
     const raw = readSaved(LS.session);
     const sess = peekSession(raw);
     if (!sess) return refreshStartStats();
@@ -1989,16 +1992,22 @@
         changes.push("The quiz will have " + sess.order.length + (sess.order.length === 1 ? " question." : " questions."));
       }
       if (count) changes.push(count === 1 ? "One question has changed." : count + " questions have changed.");
-      changes.push(count ? "Resume and clear answers to the updated questions only?" : "Resume the shorter quiz?");
+      if (copyOnly) {
+        changes.push(count
+          ? "Open a copy with the updated answers cleared? Your saved quiz will stay unchanged."
+          : "Open a shorter copy? Your saved quiz will stay unchanged.");
+      } else {
+        changes.push(count ? "Resume and clear answers to the updated questions only?" : "Resume the shorter quiz?");
+      }
       if (!confirm(changes.join(" "))) return;
-      if (readSaved(LS.session) !== raw) {
+      if (readSaved(LS.session) !== raw || closedQuiz(sess.attemptId)) {
         $("replaceNotice").hidden = false;
         return refreshStartStats();
       }
     }
-    followQuiz(raw, sess.attemptId);
-    startSession(sess);
-  };
+    if (!copyOnly) followQuiz(raw, sess.attemptId);
+    startSession(sess, copyOnly);
+  }
   // Keep the question DOM and partial answers in place while the quiz is
   // hidden. Resuming the same tab must not restart or reshuffle anything.
   function pauseQuiz(focus) {
