@@ -941,6 +941,9 @@ test("hidden counts do not leak through resume, progress, the grid or grading pr
   get("gridToggle").click();
   assert.equal(get("choiceCount").textContent, "");
   assert.equal(get("countLegend").classList.contains("hidden"), true);
+  assert.equal(get("gridCountBtn").classList.contains("hidden"), true);
+  get("gridCountBtn").click();
+  assert.equal(get("gridAllBtn")["aria-pressed"], "true");
   assert.equal(get("answeredLabel").textContent, "1 answered");
   assert.equal(get("grid").children[0]["aria-label"], "Question 1, answered");
   assert.equal(get("nextOpenBtn").disabled, true);
@@ -2101,4 +2104,34 @@ test("Finish checks a recovered history before clearing a quiz another tab alrea
   assert.equal(storage.get(stats), grade);
   get("newBtn").click();
   assert.ok(get("resumeRow").classList.contains("hidden"));
+});
+
+test("count review skips blanks and wraps from an overfilled question to an underfilled one", async () => {
+  const shape = { id: 23, type: "multi", text: "Pick the shapes. (Choose two.)", options, correct: ["A", "C"] };
+  const saved = {
+    order: [23, 11, 24], idx: 2, mode: "exam", showCounts: true, flagged: [23],
+    answers: { 23: ["A"], 24: ["A", "B", "C"] },
+  };
+  const storage = new Map([["csa.session", JSON.stringify(saved)]]);
+  const get = await boot([shape, single, { ...shape, id: 24, text: "Pick another pair. (Choose two.)" }], storage);
+  get("resumeBtn").click();
+  get("gridToggle").click();
+  assert.equal(get("gridCountBtn").classList.contains("hidden"), false);
+  get("gridCountBtn").click();
+  const labels = () => get("grid").children.map((cell) => cell["aria-label"]);
+  assert.deepEqual(labels(), ["Question 1, check selection count, flagged", "Question 3, check selection count"]);
+  assert.equal(get("nextOpenBtn").textContent, "Next count to check");
+  get("nextOpenBtn").click();
+  assert.equal(JSON.parse(storage.get("csa.session")).idx, 0);
+  get("qOptions").children[1].click(); // Right count, wrong choices.
+  assert.deepEqual(labels(), ["Question 3, check selection count"]);
+  get("nextOpenBtn").click();
+  assert.equal(JSON.parse(storage.get("csa.session")).idx, 2);
+  get("qOptions").children[1].click();
+  assert.equal(get("nextOpenBtn").disabled, true);
+  assert.equal(get("gridMatches").textContent, "No matching questions");
+  get("gridOpenBtn").click();
+  assert.deepEqual(labels(), ["Question 2, unanswered"]);
+  assert.equal(get("nextOpenBtn").disabled, false);
+  assert.equal(get("nextOpenBtn").textContent, "Next unfinished");
 });

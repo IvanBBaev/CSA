@@ -260,6 +260,10 @@ available and **Start** otherwise.
 
 Use **Overview → Next unfinished** to return to a skipped question in quiz order.
 Filter **Overview** to **Unfinished** or **Flagged** without renumbering questions.
+With selection counts on, choose **Check counts** to revisit only multi-select
+questions with too few or too many choices. **Next count to check** skips
+blank questions and checked practice answers. It never evaluates which
+choices you selected.
 Unfinished uses your selection count setting, so hidden answer lengths stay hidden.
 Press Escape to close the overview. Reopening it shows all questions.
 With **Show number of correct answers** enabled, the overview also marks
