@@ -92,7 +92,7 @@
   }
 
   // Trailing "(Choose two.)" style hint on multi-answer questions.
-  const HINT_RE = /\s*\(\s*choose[^)]*\)\s*$/i;
+  const HINT_RE = /\s*\(\s*(?:choose|select)\s+[^)]*\)\s*$/i;
 
   // Question text as shown to the user: the answer-count hint is hidden unless
   // the current session opted in via the "Show number of correct answers" box.
@@ -1188,6 +1188,19 @@
 
   // ---------- boot ----------
   applyTheme(readSaved(LS.theme) || "dark");
+  function selectionCount(prompt) {
+    const words = "one two three four five six seven eight nine ten eleven".split(" ");
+    const hint = prompt.match(/\(\s*(?:choose|select)\s+([^)]*)\)\s*$/i);
+    const token = hint
+      ? hint[1].trim().replace(/\.$/, "").trim()
+      : prompt.trim().match(/^(?:choose|select)\s+(\w+)\b/i)?.[1];
+    if (token === undefined) return null;
+    const value = words.indexOf(token.toLowerCase()) + 1;
+    if (value) return value;
+    if (/^(?:[1-9]|1[01])$/.test(token)) return Number(token);
+    return hint || /^\d+$/.test(token) ? NaN : null;
+  }
+
   function validateBank(questions) {
     if (!Array.isArray(questions) || !questions.length) {
       throw new Error("The question bank is empty or invalid.");
@@ -1213,6 +1226,11 @@
           new Set(q.correct).size !== q.correct.length ||
           !(q.type === "single" ? q.correct.length === 1 : q.type === "multi" && q.correct.length > 1)) {
         throw new Error(`Question #${q.id} has an invalid answer key.`);
+      }
+      const required = selectionCount(q.text);
+      if ((required !== null && q.correct.length !== required) ||
+          q.options.some((option, i) => option.letter !== String.fromCharCode(65 + i))) {
+        throw new Error(`Question #${q.id} has missing choices or an inconsistent selection count.`);
       }
       if (q.image !== undefined || q.imageAlt !== undefined) {
         const path = text(q.image) ? q.image.split("/") : [];

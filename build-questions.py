@@ -11,128 +11,120 @@ import subprocess
 
 from question_images import attach_illustrations
 
+KEY_LABEL = re.compile(r"^[ \t]*Correct\s+Answer:[ \t]*", re.MULTILINE | re.IGNORECASE)
+KEY_MARK = re.compile(r"\(\s*Correct\s+Answer\s*\)", re.IGNORECASE)
+COUNTS = "one two three four five six seven eight nine ten eleven".split()
+
+
+def expected_count(stem, number):
+    """Interpret a printed count without inferring one from the answer key."""
+    hint = re.search(r"\(\s*(?:choose|select)\s+([^)]*)\)\s*$", stem, re.I)
+    if hint:
+        token = re.sub(r"\.$", "", hint.group(1).strip().lower()).strip()
+    else:
+        leading = re.match(r"(?:choose|select)\s+(\w+)\b", stem, re.I)
+        if not leading:
+            return None
+        token = leading.group(1).lower()
+        if token not in COUNTS and not token.isdecimal():
+            return None
+    if token in COUNTS:
+        return COUNTS.index(token) + 1
+    if re.fullmatch(r"[1-9]|1[01]", token):
+        return int(token)
+    raise ValueError(f"Question #{number} has an invalid selection count.")
+
+
+def read_key(body, markers, stem, number):
+    """Read the entire key, including comma-separated and wrapped answer blocks."""
+    blocks = list(KEY_LABEL.finditer(body))
+    if len(blocks) > 1:
+        raise ValueError(f"Question #{number} has multiple answer blocks.")
+    printed = set()
+    if blocks:
+        lines = body[blocks[0].end():].lstrip().splitlines()
+        key = lines[0].strip().upper() if lines else ""
+        for line in lines[1:]:
+            if not key.endswith(","):
+                break
+            key += line.strip().upper()
+        if not key and not markers:
+            raise ValueError(f"Question #{number} has no answer key.")
+        if key and not re.fullmatch(r"[A-K](?:(?:\s*,\s*|\s*)[A-K])*\s*\??", key):
+            raise ValueError(f"Question #{number} has an invalid answer key.")
+        letters = re.findall(r"[A-K]", key)
+        printed = set(letters)
+        if len(printed) != len(letters):
+            raise ValueError(f"Question #{number} repeats a correct option.")
+    required = expected_count(stem, number)
+    combined = printed | markers
+    # Some multi-selects split the key between the answer block and inline
+    # marks. Combine the two only when the printed count supports that reading.
+    if required is not None and len(combined) != required:
+        raise ValueError(f"Question #{number} has an inconsistent selection count.")
+    if required is None and markers and printed and not markers.issubset(printed):
+        raise ValueError(f"Question #{number} has conflicting answer keys.")
+    return sorted(combined)
+
 
 def parse_questions(txt):
     """Parse extracted question text without reading or writing files."""
-    # Normalise line endings
-    lines = txt.split("\n")
-
-    # Remove obvious page furniture
-    noise_patterns = [
-        re.compile(r"^\s*Page \d+ of \d+\s*$"),
-        re.compile(r"^\s*ServiceNow.* - CSA Practice Questions - SecExams\.com\s*$"),
-        re.compile(r"^\s*Community Discussion\s*$"),
-        re.compile(r"^\s*Questions List\s*$"),
+    noise = [
+        re.compile(r"Page \d+ of \d+"),
+        re.compile(r"ServiceNow.* - CSA Practice Questions - SecExams\.com"),
+        re.compile(r"Community Discussion|Questions List"),
     ]
-    cleaned = []
-    for ln in lines:
-        if any(p.match(ln) for p in noise_patterns):
-            continue
-        cleaned.append(ln)
-    txt = "\n".join(cleaned)
-
-    # Split on "Question #N" headers (keep number)
-    parts = re.split(r"^Question #(\d+)\s*$", txt, flags=re.MULTILINE)
-    # parts = [preamble, num1, body1, num2, body2, ...]
-    segments = {}  # num -> list of bodies
-    it = iter(parts[1:])
-    for num, body in zip(it, it):
-        n = int(num)
-        segments.setdefault(n, []).append(body)
+    lines = (line.strip() for line in txt.splitlines())
+    text = "\n".join(line for line in lines if not any(p.fullmatch(line) for p in noise))
+    parts = iter(re.split(r"^Question #(\d+)\s*$", text, flags=re.MULTILINE)[1:])
+    segments = {}
+    for number, body in zip(parts, parts):
+        # The real body is longer than its table-of-contents entry.
+        segments.setdefault(int(number), []).append(body.strip())
 
     questions = []
-    # Some questions have an eleventh option, on a separate line or after J.
-    opt_re = re.compile(r"^([A-K])\)\s*(.*)$")
-    inline_marker = re.compile(r"\(\s*Correct\s+Answer\s*\)")
-
-    for n in sorted(segments):
-        bodies = segments[n]
-        # The real body is the longest segment (TOC entry is just a page number)
-        body = max(bodies, key=len)
-
-        # Split off explanation / correct-answer block
-        # Body layout: <question text> <options...> Explanation Correct Answer: XYZ ...
-        raw = body.strip("\n")
-
-        # Find the "Correct Answer:" marker line (letters may be on the same or next line)
-        ca_match = re.search(r"Correct Answer:\s*([A-K ]*)\??", raw)
-        correct_letters = ""
-        if ca_match:
-            correct_letters = re.sub(r"[^A-K]", "", ca_match.group(1).upper())
-
-        # Everything before "Explanation" is the question + options
-        qpart = re.split(r"\n\s*Explanation\s*\n", raw)[0]
-        qlines = [l for l in qpart.split("\n")]
-
-        # Walk lines: accumulate question text until first option line, then options
-        qtext_lines = []
-        options = []  # list of (letter, text)
-        in_options = False
-        for l in qlines:
-            m = opt_re.match(l.strip())
-            if m:
-                in_options = True
-                letter = m.group(1)
-                # Retain markers until any joined last option has been split.
-                options.append([letter, m.group(2).strip()])
-            elif in_options:
-                # continuation of previous option (wrapped line) — but skip blanks
-                if l.strip() and options:
-                    # avoid swallowing stray page numbers
-                    if not re.match(r"^\d+$", l.strip()):
-                        options[-1][1] = (options[-1][1] + " " + l.strip()).strip()
+    for number in sorted(segments):
+        raw = max(segments[number], key=len)
+        if not raw or raw.isdecimal():
+            continue
+        prompt = re.split(r"^Explanation\s*$", raw, maxsplit=1, flags=re.MULTILINE)[0]
+        prompt = KEY_LABEL.split(prompt, maxsplit=1)[0]
+        stem = []
+        options = []
+        for line in prompt.splitlines():
+            if not line or line.isdecimal():
+                continue
+            match = re.match(r"^([A-Z])\)\s*(.*)$", line)
+            if match:
+                options.append([match.group(1), match.group(2)])
+            elif options:
+                options[-1][1] += " " + line
             else:
-                # question text — skip blank lines and stray bare page numbers
-                if l.strip() and not re.match(r"^\d+$", l.strip()):
-                    qtext_lines.append(l.strip())
+                stem.append(line)
 
-        # A trailing "<next-letter>. text" sometimes hides a final option on the
-        # previous option's line (e.g. "J) Client Scripts  K. Views"). Split it out.
+        text = " ".join(stem)
+        # A trailing option can appear on the preceding line, e.g. "J) Star K. Dot".
         if options and options[-1][0] < "K":
-            last_letter, last_text = options[-1]
-            nl = chr(ord(last_letter) + 1)
-            split = re.match(rf"^(.*?)\s+{nl}\.\s+(.+)$", last_text)
-            if split:
-                options[-1][1] = split.group(1).strip()
-                options.append([nl, split.group(2).strip()])
+            letter, value = options[-1]
+            following = chr(ord(letter) + 1)
+            joined = re.match(rf"^(.*?)\s+{following}\.\s+(.+)$", value)
+            if joined:
+                options[-1][1] = joined.group(1).strip()
+                options.append([following, joined.group(2).strip()])
 
-        inline_correct = {letter for letter, text in options if inline_marker.search(text)}
-
-        qtext = " ".join(qtext_lines).strip()
-        # clean leftover bare page numbers at edges
-        qtext = re.sub(r"\s+\d+\s*$", "", qtext).strip()
-
-        choose_match = re.search(r"Choose (two|three|TWO|THREE)", qtext, re.IGNORECASE)
-
-        correct_set = set(correct_letters)
-        if inline_correct:
-            correct_set |= inline_correct
-
-        # Final cleanup of option text: drop any "(Correct Answer)" marker
-        # (incl. fragments split across wrapped lines) and tidy whitespace.
-        for opt in options:
-            opt[1] = inline_marker.sub(" ", opt[1])
-            opt[1] = re.sub(r"\s+", " ", opt[1]).strip()
-
-        # Determine type
-        if not options:
-            qtype = "info"
-        elif len(correct_set) > 1 or choose_match:
-            qtype = "multi"
-        else:
-            qtype = "single"
-
-        entry = {
-            "id": n,
-            "type": qtype,
-            "text": qtext,
-            "options": [{"letter": l, "text": t} for l, t in options],
-            "correct": sorted(correct_set),
-        }
-        questions.append(entry)
-
-    # Drop malformed entries with no options at all (TOC artefacts / info rows)
-    questions = [q for q in questions if q["options"]]
+        # Retain markers until wrapped option text has been reassembled.
+        marked = {letter for letter, value in options if KEY_MARK.search(value)}
+        keys = read_key(raw, marked, text, number)
+        questions.append({
+            "id": number,
+            "type": "multi" if len(keys) > 1 else "single",
+            "text": text,
+            "options": [
+                {"letter": letter, "text": " ".join(KEY_MARK.sub(" ", value).split())}
+                for letter, value in options
+            ],
+            "correct": keys,
+        })
     return questions
 
 
@@ -142,19 +134,22 @@ def validate_keys(questions):
         raise ValueError("No questions extracted.")
     for question in questions:
         number = question["id"]
-        letters = [opt["letter"] for opt in question["options"]]
+        if number < 1 or not question["text"].strip():
+            raise ValueError(f"Question #{number} needs a positive ID and a prompt.")
+        options = question["options"]
+        letters = [opt["letter"] for opt in options]
+        if len(letters) < 2 or letters != list("ABCDEFGHIJK"[:len(letters)]) or any(
+            not opt["text"].strip() for opt in options
+        ):
+            raise ValueError(f"Question #{number} needs distinct consecutive options from A.")
         keys = question["correct"]
-        if not question["text"].strip() or len(letters) < 2:
-            raise ValueError(f"Question #{number} needs a prompt and at least two options.")
-        if len(set(letters)) != len(letters) or any(
-            not re.fullmatch(r"[A-K]", opt["letter"]) or not opt["text"].strip()
-            for opt in question["options"]
-        ):
-            raise ValueError(f"Question #{number} has an invalid or repeated option.")
-        if not keys or not set(keys).issubset(letters) or (
-            question["type"] == "multi" and len(keys) < 2
-        ):
+        if not keys or len(set(keys)) != len(keys) or not set(keys).issubset(letters):
             raise ValueError(f"Question #{number} has an invalid answer key.")
+        required = expected_count(question["text"], number)
+        if required is not None and len(keys) != required:
+            raise ValueError(f"Question #{number} has an inconsistent selection count.")
+        if question["type"] != ("multi" if len(keys) > 1 else "single"):
+            raise ValueError(f"Question #{number} has the wrong question type.")
 
 
 def main():

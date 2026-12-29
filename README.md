@@ -130,11 +130,12 @@ python3 build-questions.py      # -> site/questions.json
 
 The builder adds the illustrations and their alternative text after parsing the PDF.
 It checks each mapped question, image file and description before writing the bank.
-Run `python3 -m unittest discover -s tests` for the synthetic illustration tests.
+Run `python3 -m unittest discover -s tests` for the synthetic illustration and key tests.
 
 The parser splits on `Question #N` headers, separates the question text from the
 lettered options (A–K), and reads the correct set from the `Correct Answer:`
-block (unioned with any inline `(Correct Answer)` markers). It validates that
+block, including compact, spaced and comma-separated letters. Inline
+`(Correct Answer)` markers stay with wrapped options. It validates that
 options are contiguous, that the correct set is a subset of the options, and that
 "choose N" counts match.
 

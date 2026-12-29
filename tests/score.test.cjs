@@ -746,6 +746,9 @@ test("an invalid answer or missing illustration description does not displace a 
     [], [single, single], [{ ...single, id: -1 }],
     [{ ...single, correct: [] }], [{ ...single, correct: ["A", "B"] }],
     [{ ...single, type: "multi", correct: ["B", "B"] }],
+    [{ ...single, text: "Find shapes. (Choose four.)", type: "multi", correct: ["A", "B", "C"] }],
+    [{ ...single, text: "Select 2 shapes." }], [{ ...single, text: "Find shapes. (Choose 0.)" }],
+    [{ ...single, options: [options[0], options[2]], correct: ["A"] }],
     [{ ...single, correct: ["K"] }], [{ ...single, options: [options[0], options[0]] }],
     [{ ...single, image: "images/item.png" }],
     [{ ...single, image: "images/item.png", imageAlt: "item.png" }],
@@ -1071,4 +1074,18 @@ test("a replacement diagram reopens the question even with the same letter key",
   assert.match(next("statResume").textContent, /1 updated/);
   next("resumeBtn").click();
   assert.deepEqual(JSON.parse(storage.get("csa.session")).answers, {});
+});
+
+test("five required answers remain selectable when a printed count is hidden", async () => {
+  const full = [...options, { letter: "E", text: "Shape E" }];
+  const get = await boot([{
+    ...single, type: "multi", text: "Pick the shapes. (Select five.)",
+    options: full, correct: full.map((option) => option.letter),
+  }], new Map());
+  get("startBtn").click();
+  assert.equal(get("qText").innerHTML, "Pick the shapes.");
+  assert.equal(get("qOptions").children.length, 5);
+  for (const key of "ABCDE") assert.equal(get.press(key), true);
+  get("finishBtn").click();
+  assert.equal(get("rCorrect").textContent, 1);
 });
