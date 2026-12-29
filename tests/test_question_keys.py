@@ -1,13 +1,55 @@
 import runpy
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 builder = runpy.run_path(str(Path(__file__).resolve().parents[1] / "build-questions.py"))
 parse_questions = builder["parse_questions"]
 validate_keys = builder["validate_keys"]
+
+
+class BankOutputTest(unittest.TestCase):
+    def test_failed_replace_preserves_the_saved_bank_and_leaves_no_partial_file(self):
+        write = builder["write_bank"]
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "questions.json"
+            target.write_bytes(b"previous")
+            mode = target.stat().st_mode
+            rows = [{"id": 1, "text": "Résumé"}]
+            with patch.object(Path, "replace", side_effect=OSError("synthetic write failure")):
+                with self.assertRaisesRegex(OSError, "synthetic write failure"):
+                    write(target, rows)
+            self.assertEqual(target.read_bytes(), b"previous")
+            self.assertEqual(list(target.parent.iterdir()), [target])
+            write(target, rows)
+            self.assertEqual(target.read_bytes(), json.dumps(rows, indent=2, ensure_ascii=False).encode())
+            self.assertEqual(target.stat().st_mode, mode)
+            self.assertEqual(list(target.parent.iterdir()), [target])
+
+    def test_rebuild_uses_the_same_project_directory_as_the_offline_check(self):
+        main = builder["main"]
+        rows = [{
+            "id": 1, "type": "single", "text": "Which shape?", "correct": ["A"],
+            "options": [{"letter": "A", "text": "Circle"}, {"letter": "B", "text": "Square"}],
+        }]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            writes = []
+            environment = {
+                "__file__": str(root / "build-questions.py"),
+                "parse_questions": lambda text: rows,
+                "attach_illustrations": lambda rows, folder: self.assertEqual(folder, root / "site" / "images"),
+                "write_bank": lambda target, content: writes.append((target, content)),
+            }
+            with patch.dict(main.__globals__, environment), patch.object(subprocess, "run") as run:
+                with patch("builtins.print"):
+                    main()
+            self.assertEqual(run.call_args.args[0], ["pdftotext", str(root / "csa.pdf"), "-"])
+            self.assertEqual(writes, [(root / "site" / "questions.json", rows)])
 
 
 class ChoiceLabelsTest(unittest.TestCase):
@@ -20,6 +62,11 @@ class ChoiceLabelsTest(unittest.TestCase):
             validate_keys([row])
         row["options"][0]["text"] = "task"
         validate_keys([row])
+        row["options"][1]["text"] = "Task name"
+        for label in ("Task  name", " Task\tname", "Task\r\n name"):
+            with self.subTest(label=label), self.assertRaisesRegex(ValueError, "identical choices"):
+                row["options"][0]["text"] = label
+                validate_keys([row])
 
 
 class OptionKeyTest(unittest.TestCase):

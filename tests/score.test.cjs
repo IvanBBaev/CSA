@@ -3139,10 +3139,14 @@ test("duplicate removal keeps distinct diagrams under the same question", async 
 });
 
 test("identical option labels cannot be graded differently, but case can be significant", async () => {
-  for (const [label, invalid] of [[" Task ", true], ["task", false]]) {
+  for (const [label, invalid, correct = "Task"] of [
+    [" Task ", true], ["task", false],
+    ["Task  name", true, "Task name"], [" Task\tname", true, "Task name"],
+    ["Task\r\n name", true, "Task name"], ["Task Name", false, "Task name"],
+  ]) {
     const row = {
       id: 72, type: "single", text: "Which identifier?", correct: ["B"],
-      options: [{ letter: "A", text: label }, { letter: "B", text: "Task" }],
+      options: [{ letter: "A", text: label }, { letter: "B", text: correct }],
     };
     const get = await boot([row], new Map());
     if (invalid) assert.match(get("bankStatus").textContent, /#72 marks identical choices/);

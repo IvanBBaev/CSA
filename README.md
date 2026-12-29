@@ -242,6 +242,8 @@ saved quiz. A failed load leaves the current answers and scores unchanged.
 If an illustration fails to load, its description remains available. Select
 **Retry illustration** in the quiz or the review to reload only that image.
 
+`build-questions.py` resolves paths from its own directory for both a rebuild and `--check`. A rebuild replaces the saved bank only after the new JSON file closes successfully.
+
 Requires `poppler` (`brew install poppler`) for `pdftotext`.
 
 ```bash
