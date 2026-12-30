@@ -2249,7 +2249,9 @@
     $("reviewList").focus({ preventScroll: true });
     $("reviewList").scrollIntoView({ block: "start" });
   };
-  $("newBtn").onclick = () => { S = null; refreshStartStats(); show("start"); };
+  $("newBtn").onclick = () => {
+    if (S?.finished) returnToStart();
+  };
 
   // Keep the top question count in sync with the type + dedupe filters.
   ["studyTopic", "imagesOnly", "dedupe", "incSingle", "incMulti"].forEach((id) =>
@@ -2361,11 +2363,15 @@
       if (!confirm(message)) return;
     }
     stopTimer();
+    returnToStart();
+  };
+
+  function returnToStart() {
     S = null;
     refreshStartStats();
     show("start");
     ($("resumeRow").classList.contains("hidden") ? $("startBtn") : $("resumeBtn")).focus();
-  };
+  }
 
   // ---------- keyboard ----------
   // A device preference. Restoring a quiz must not re-enable character

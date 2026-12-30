@@ -3143,6 +3143,25 @@ test("refreshing saved actions moves focus only when the focused action disappea
   }
 });
 
+test("New session returns focus to Start or a preserved attempt only from results", async () => {
+  for (const copy of [false, true]) {
+    const storage = new Map();
+    const { get } = await pausedQuizFile(storage);
+    get(copy ? "resumeCopyBtn" : "resumeBtn").click();
+    if (copy) get("continueBtn").click();
+    const saved = storage.get("csa.session");
+    get("newBtn").click();
+    assert.equal(get("screen-quiz").classList.contains("hidden"), false);
+    assert.equal(storage.get("csa.session"), saved);
+    get("finishBtn").click();
+    get("newBtn").focus();
+    get.press("Enter");
+    assert.equal(get("screen-start").classList.contains("hidden"), false);
+    assert.equal(get.focused(), get(copy ? "resumeBtn" : "startBtn"));
+    assert.equal(storage.get("csa.session"), copy ? saved : undefined);
+  }
+});
+
 test("a removed attempt leaves no stale time or question details", async () => {
   const storage = new Map();
   const { get } = await pausedQuizFile(storage);
