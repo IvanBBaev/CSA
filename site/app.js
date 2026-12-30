@@ -2438,6 +2438,8 @@
       }
       return;
     }
+    // Filters and other overview controls must not edit the question behind them.
+    if ($("gridPanel").contains(target)) return;
     const q = curQ();
     const option = /^[A-K]$/.test(k) && q.options.some((o) => o.letter === k);
     let action;
