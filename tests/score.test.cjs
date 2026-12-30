@@ -160,6 +160,16 @@ test("duplicate selections in a restored multiple answer cannot push a score to 
   assert.equal(get("rCorrect").textContent, 6);
 });
 
+test("joiners and marks survive in readable image text and the fallback", async () => {
+  const imageAlt = "A developer 👩\u200d💻 beside an airplane ✈\ufe0f.";
+  const get = await boot([{ ...single, image: "images/item.png", imageAlt }], new Map());
+  get("startBtn").click();
+  const figure = get("qImage");
+  assert.equal(figure.children[0].alt, imageAlt);
+  figure.children[0].onerror();
+  assert.equal(figure.children[0].textContent, "Image unavailable. " + imageAlt);
+});
+
 test("images expose their description, survive a late error, and clear on a text question", async () => {
   const first = { ...single, image: "images/one diagram.png", imageAlt: "A circle above a square." };
   const second = { ...single, id: 12, image: "images/two.png", imageAlt: "Two nested squares." };
@@ -782,6 +792,14 @@ test("an invalid answer or missing illustration description does not displace a 
     [{ ...single, correct: ["K"] }], [{ ...single, options: [options[0], options[0]] }],
     [{ ...single, image: "images/item.png" }],
     [{ ...single, image: "images/item.png", imageAlt: "item.png" }],
+    [{ ...single, image: "images/item.png", imageAlt: "\u200b" }],
+    [{ ...single, image: "images/item.png", imageAlt: "\u0345" }],
+    [{ ...single, image: "images/i\u0307tem.png", imageAlt: "\u0130TEM.PNG" }],
+    [{ ...single, image: "images/i\u0307tem.png", imageAlt: "Images/\u0130TEM.PNG" }],
+    [{ ...single, image: "images/item.png", imageAlt: "\u2066 \u2069\u0000" }],
+    [{ ...single, image: "images/item.png", imageAlt: "\u200d\ufe0f" }],
+    [{ ...single, image: "images/item.png", imageAlt: "it\u200bem.png" }],
+    [{ ...single, image: "images/item.png", imageAlt: " Im\u2060ages/ITEM.png " }],
     [{ ...single, image: "images/item.png", imageAlt: " Images/ITEM.png " }],
     [{ ...single, image: "images/item.png ", imageAlt: "A circle" }],
     [{ ...single, image: "images/../item.png", imageAlt: "A circle" }],

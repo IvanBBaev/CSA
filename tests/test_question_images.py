@@ -26,11 +26,30 @@ class IllustrationTest(unittest.TestCase):
         self.assertEqual(questions[1]["image"], "images/shape.svg")
         self.assertEqual(questions[1]["imageAlt"], "A circle above a square.")
 
+    def test_joiners_and_marks_survive_in_a_readable_description(self):
+        alt = "A developer 👩\u200d💻 beside an airplane ✈\ufe0f."
+        questions = [{"id": 5}]
+        attach_illustrations(questions, self.folder, {5: ("shape.svg", alt)})
+        self.assertEqual(questions[0]["imageAlt"], alt)
+
+    def test_dotted_i_does_not_disguise_the_filename_as_a_description(self):
+        filename = "i\u0307tem.svg"
+        (self.folder / filename).write_bytes(self.image.read_bytes())
+        for alt in ["\u0130TEM.SVG", "Images/\u0130TEM.SVG"]:
+            with self.subTest(alt=alt), self.assertRaisesRegex(ValueError, "alternative text"):
+                attach_illustrations([{"id": 5}], self.folder, {5: (filename, alt)})
+
     def test_invalid_images_and_descriptions_stop_the_build(self):
         for file, alt in [
             ("absent.svg", "Outline"),
             ("../shape.svg", "Outline"),
             ("shape.svg", "  "),
+            ("shape.svg", "\u200b"),
+            ("shape.svg", "\u0345"),
+            ("shape.svg", "\u2066 \u2069\u0000"),
+            ("shape.svg", "\u200d\ufe0f"),
+            ("shape.svg", "sha\u200bpe.svg"),
+            ("shape.svg", " Im\u2060ages/SHAPE.svg "),
             ("shape.svg", "shape.svg"),
             ("SHAPE.svg", "A circle."),
             ("shape.svg", " Images/SHAPE.svg "),

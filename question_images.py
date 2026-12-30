@@ -1,5 +1,6 @@
 """Question illustrations maintained separately from the extracted PDF text."""
 import json
+import unicodedata
 from pathlib import Path
 
 
@@ -31,6 +32,17 @@ ILLUSTRATIONS = {
 }
 
 
+def _image_label_key(value):
+    """Compare visible text only. Keep the original label for assistive technology."""
+    # Lowercasing dotted I adds a combining dot. Remove marks before full
+    # case folding, which can turn a standalone U+0345 into a visible iota.
+    lowered = unicodedata.normalize("NFC", value).lower()
+    return "".join(
+        char for char in lowered
+        if unicodedata.category(char) not in {"Cc", "Cf", "Cs", "Mn", "Me"}
+    ).strip().casefold()
+
+
 def _expected(questions, folder, catalog):
     """Match the exact filenames served on Pages, even on a case-insensitive disk."""
     if not isinstance(questions, list) or not questions:
@@ -51,7 +63,8 @@ def _expected(questions, folder, catalog):
             raise ValueError(f"Question #{number} needs a nonempty image with the exact filename")
         image = f"images/{filename}"
         alt = description.strip() if isinstance(description, str) else ""
-        if not alt or alt.casefold() in (filename.casefold(), image.casefold()):
+        key = _image_label_key(alt)
+        if not key or key in (_image_label_key(filename), _image_label_key(image)):
             raise ValueError(f"Question #{number} needs alternative text")
         mapped[number] = {"image": image, "imageAlt": alt}
 

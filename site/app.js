@@ -2489,6 +2489,12 @@
   // and the original question text, keys and shuffle order intact.
   const displayedLabel = (label) => label.trim().replace(/[ \t\r\n]+/g, " ");
 
+  // Match the illustration checker without changing the displayed description.
+  function imageLabelKey(value) {
+    // Lowercasing dotted I introduces a combining dot.
+    return value.normalize("NFC").toLowerCase().replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Mn}\p{Me}]/gu, "").trim();
+  }
+
   function validateBank(questions) {
     if (!Array.isArray(questions) || !questions.length) {
       throw new Error("The question bank is empty or invalid.");
@@ -2528,9 +2534,10 @@
       }
       if (q.image !== undefined || q.imageAlt !== undefined) {
         const path = text(q.image) ? q.image.split("/") : [];
+        const label = text(q.imageAlt) ? imageLabelKey(q.imageAlt) : "";
         if (path.length !== 2 || path[0] !== "images" || !text(path[1]) || path[1].includes("\\") ||
-            path[1] !== path[1].trim() || path[1] === "." || path[1] === ".." || !text(q.imageAlt) ||
-            [path[1].toLowerCase(), q.image.toLowerCase()].includes(q.imageAlt.trim().toLowerCase())) {
+            path[1] !== path[1].trim() || path[1] === "." || path[1] === ".." || !label ||
+            [imageLabelKey(path[1]), imageLabelKey(q.image)].includes(label)) {
           throw new Error(`Question #${q.id} needs a local image and alternative text.`);
         }
       }
