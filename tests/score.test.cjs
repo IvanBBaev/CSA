@@ -170,6 +170,13 @@ test("joiners and marks survive in readable image text and the fallback", async 
   assert.equal(figure.children[0].textContent, "Image unavailable. " + imageAlt);
 });
 
+test("illustration paths accept a complete surrogate pair and escape URL delimiters", async () => {
+  const image = "images/\ud83d\udfe2#1?.png";
+  const get = await boot([{ ...single, image, imageAlt: "Green circle." }], new Map());
+  get("startBtn").click();
+  assert.equal(get("qImage").children[0].src, "images/%F0%9F%9F%A2%231%3F.png");
+});
+
 test("images expose their description, survive a late error, and clear on a text question", async () => {
   const first = { ...single, image: "images/one diagram.png", imageAlt: "A circle above a square." };
   const second = { ...single, id: 12, image: "images/two.png", imageAlt: "Two nested squares." };
@@ -802,6 +809,9 @@ test("an invalid answer or missing illustration description does not displace a 
     [{ ...single, image: "images/item.png", imageAlt: " Im\u2060ages/ITEM.png " }],
     [{ ...single, image: "images/item.png", imageAlt: " Images/ITEM.png " }],
     [{ ...single, image: "images/item.png ", imageAlt: "A circle" }],
+    [{ ...single, image: "images/item\ud800.png", imageAlt: "A circle" }],
+    [{ ...single, image: "images/\udc00item.png", imageAlt: "A circle" }],
+    [{ ...single, image: "images/item\u0000.png", imageAlt: "A circle" }],
     [{ ...single, image: "images/../item.png", imageAlt: "A circle" }],
     [{ ...single, image: "images/..", imageAlt: "A circle" }],
     [{ ...single, image: "images/item.png", imageAlt: "  " }],

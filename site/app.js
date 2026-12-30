@@ -2535,7 +2535,9 @@
       if (q.image !== undefined || q.imageAlt !== undefined) {
         const path = text(q.image) ? q.image.split("/") : [];
         const label = text(q.imageAlt) ? imageLabelKey(q.imageAlt) : "";
+        // A filename cannot contain NUL. Lone surrogates throw in renderImage's encodeURIComponent.
         if (path.length !== 2 || path[0] !== "images" || !text(path[1]) || path[1].includes("\\") ||
+            /[\0\p{Cs}]/u.test(path[1]) ||
             path[1] !== path[1].trim() || path[1] === "." || path[1] === ".." || !label ||
             [imageLabelKey(path[1]), imageLabelKey(q.image)].includes(label)) {
           throw new Error(`Question #${q.id} needs a local image and alternative text.`);
